@@ -66,7 +66,7 @@ async function loadDashboard(){
   root.innerHTML='<div class="loading">Loading bookings…</div>';
   const now=new Date(Date.now()-24*60*60*1000).toISOString();
   const [sessionsResult,bookingsResult]=await Promise.all([
-    client.from('class_sessions').select('id,title,age_group,starts_at,ends_at,capacity,status,confirmed_to_run_at').order('starts_at'),
+    client.from('class_sessions').select('id,title,age_group,starts_at,ends_at,capacity,status,confirmed_to_run_at,online_bookable,activity_type,price_thb').order('starts_at'),
     client.from('bookings').select('id,session_id,dancer_name,dancer_age,guardian_name,email,phone,status,marketing_consent,booking_source,first_source,cancellation_token,created_at').order('created_at')
   ]);
   if(sessionsResult.error||bookingsResult.error){
@@ -87,9 +87,10 @@ function render(sessions,bookings){
     const list=bookings.filter(b=>b.session_id===item.id&&b.status==='confirmed');
     const section=document.createElement('section');
     section.className=`class${index===0?' open':''}`;
-    section.innerHTML=`<button class="class-head"><span><span class="time">${esc(formatDate(item.starts_at))} · ${esc(formatTime(item.starts_at))}–${esc(formatTime(item.ends_at))}</span><span class="name">${esc(item.title)}${item.age_group?` · ${esc(item.age_group)}`:''}</span></span><span class="count" style="color:${occupancyColor(list.length,item.capacity)}">${list.length}/${item.capacity}<br>${occupancyLabel(list.length,item.capacity)}</span></button><div class="people"></div>`;
+    section.innerHTML=`<button class="class-head"><span><span class="time">${esc(formatDate(item.starts_at))} · ${esc(formatTime(item.starts_at))}–${esc(formatTime(item.ends_at))}</span><span class="name">${esc(item.title)}${item.age_group?` · ${esc(item.age_group)}`:''}</span></span><span class="count" style="color:${item.status==="cancelled"?"#df6868":item.online_bookable===false?"#85a9df":occupancyColor(list.length,item.capacity)}">${item.status==="cancelled"?"Cancelled":item.online_bookable===false?"Reserved":`${list.length}/${item.capacity}<br>${occupancyLabel(list.length,item.capacity)}`}</span></button><div class="people"></div>`;
     section.querySelector('.class-head').addEventListener('click',()=>section.classList.toggle('open'));
     const people=section.querySelector('.people');
+    if(item.online_bookable===false){people.innerHTML='<div>Private · Not available for online booking</div><div>Price: '+esc(item.price_thb)+' THB</div>';if(item.status!=='cancelled'){const b=document.createElement('button');b.textContent='CANCEL RESERVATION';b.onclick=async()=>{if(!confirm('Cancel this reservation?'))return;const {error}=await client.rpc('admin_class_decision',{p_session_id:item.id,p_decision:'cancel',p_reason:'Other reason'});if(error)alert(error.message);else await loadDashboard()};people.append(b)}root.appendChild(section);return;}
     if(list.length){
       const emails=[...new Set(list.map(p=>p.email).filter(Boolean))];
       const mail=document.createElement('a');
