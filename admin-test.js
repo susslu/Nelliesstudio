@@ -115,22 +115,23 @@ function renderCustomers(bookings){
   const groups=new Map();
   for(const b of bookings){
     const email=String(b.email||'').trim().toLowerCase();if(!email)continue;
-    if(!groups.has(email))groups.set(email,{email,rows:[]});
-    groups.get(email).rows.push(b);
+    const key=JSON.stringify([email,String(b.dancer_name||'').trim().toLowerCase()]);
+    if(!groups.has(key))groups.set(key,{email,rows:[]});
+    groups.get(key).rows.push(b);
   }
   const customers=[...groups.values()].map(c=>{
     const last=c.rows[c.rows.length-1],first=c.rows[0];
-    return {email:c.email,name:last.guardian_name,phone:last.phone,first:first.first_source||first.booking_source||'unknown',source:last.booking_source||'unknown',count:c.rows.filter(b=>b.status==='confirmed').length,consent:last.marketing_consent===true};
+    return {email:c.email,name:last.guardian_name,dancer:last.dancer_name,age:last.dancer_age,phone:last.phone,first:first.first_source||first.booking_source||'unknown',source:last.booking_source||'unknown',count:c.rows.filter(b=>b.status==='confirmed').length,consent:last.marketing_consent===true};
   });
-  panel.innerHTML='<h2>Customers</h2><p>Test data · grouped by email · latest recorded consent</p><label>Source <select id="customerSource"><option value="">All sources</option></select></label> <button type="button" id="exportCustomers">EXPORT CSV</button><div id="customerRows"></div>';
+  panel.innerHTML='<h2>Customers</h2><p>Test data · grouped by dancer and email · latest recorded consent</p><label>Source <select id="customerSource"><option value="">All sources</option></select></label> <button type="button" id="exportCustomers">EXPORT CSV</button><div id="customerRows"></div>';
   const select=panel.querySelector('select');
   for(const source of [...new Set(customers.map(c=>c.source))].sort()){const o=document.createElement('option');o.value=source;o.textContent=source;select.append(o);}
   const filtered=()=>customers.filter(c=>!select.value||c.source===select.value);
-  function draw(){panel.querySelector('#customerRows').innerHTML=filtered().map(c=>'<div class="person"><strong>'+esc(c.name)+'</strong><div>'+esc(c.email)+'</div><div>'+esc(c.phone)+'</div><div>First source: '+esc(c.first)+' · Latest booking source: '+esc(c.source)+'</div><div>Confirmed bookings: '+c.count+' · Mailing list: '+(c.consent?'Yes':'No')+'</div></div>').join('')||'<p>No customers.</p>';}
+  function draw(){panel.querySelector('#customerRows').innerHTML=filtered().map(c=>'<div class="person" style="border:1px solid #444;border-radius:7px;padding:14px;margin:12px 0"><strong>'+esc(c.dancer)+' · '+esc(c.age)+' years</strong><div>Parent / contact: '+esc(c.name)+'</div><div>'+esc(c.email)+'</div><div>'+esc(c.phone)+'</div><div>First source: '+esc(c.first)+' · Latest booking source: '+esc(c.source)+'</div><div>Confirmed bookings: '+c.count+' · Mailing list: '+(c.consent?'Yes':'No')+'</div></div>').join('')||'<p>No customers.</p>';}
   select.addEventListener('change',draw);draw();
   panel.querySelector('#exportCustomers').addEventListener('click',()=>{
     const quote=v=>{let t=String(v??'');if(/^[\s]*[=+@-]/.test(t)||/^[\t\r\n]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"';};
-    const rows=[['Name','Email','Phone','First source','Latest booking source','Confirmed bookings','Latest marketing consent'],...filtered().map(c=>[c.name,c.email,c.phone,c.first,c.source,c.count,c.consent?'Yes':'No'])];
+    const rows=[['Dancer name','Age','Parent / contact','Email','Phone','First source','Latest booking source','Confirmed bookings','Latest marketing consent'],...filtered().map(c=>[c.dancer,c.age,c.name,c.email,c.phone,c.first,c.source,c.count,c.consent?'Yes':'No'])];
     const blob=new Blob(['\uFEFF'+rows.map(row=>row.map(quote).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});
     const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='nellies-test-customers.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   });
