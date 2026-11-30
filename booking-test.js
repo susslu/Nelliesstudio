@@ -140,7 +140,7 @@ function openBooking(item,isWaitlist){
       <h2>${isWaitlist?'You are on the waitlist':'Thank you for your booking'}</h2>
       <p><strong>${esc(form.get('dancer'))}</strong> is welcome to Nellies Studio.<br>
       ${esc(item.title)}<br>${esc(classDate(item.starts_at))} · ${esc(classTime(item.starts_at,item.ends_at))}<br><br>
-      Bring water and wear clothes you can move in.<br>See you on the dance floor!</p>
+      Bring sneakers and water.<br>See you on the dance floor!</p>
       ${cancelUrl?`<p><a href="${esc(cancelUrl)}" style="color:#fff">Cancel this booking</a></p>`:''}
       <p style="font-size:11px">Database test: no email is sent yet.</p>
       <button class="confirm" type="button">DONE</button></div>`;
