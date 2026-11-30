@@ -79,6 +79,7 @@ async function loadDashboard(){
   renderCustomers(bookingsResult.data);
 }
 
+function activityColor(item){const t=item.title.toLowerCase(),a=item.activity_type;if(a==='private')return '#d50000';if(a==='rental')return '#f4511e';if(a==='school')return '#0b8043';if(a==='other')return '#616161';if(/8.week/.test(t))return '#8e24aa';if(t.includes('adult'))return '#7986cb';if(t.includes('mini')||t.includes('play'))return '#e67c73';if(t.includes('teen'))return '#039be5';if(t.includes('poi'))return '#9e69af';if(t.includes('thai'))return '#0b8043';if(/7\s*[–-]\s*9/.test(t+' '+item.age_group))return '#f6bf26';if(/10\s*[–-]\s*12/.test(t+' '+item.age_group))return '#33b679';return '#616161';}
 function render(sessions,bookings){
   const root=document.getElementById('classes');
   root.innerHTML='';
@@ -86,7 +87,7 @@ function render(sessions,bookings){
   sessions.forEach((item,index)=>{
     const list=bookings.filter(b=>b.session_id===item.id&&b.status==='confirmed');
     const section=document.createElement('section');
-    section.className=`class${index===0?' open':''}`;
+    section.className=`class${index===0?' open':''}`;section.style.borderLeft='5px solid '+activityColor(item);
     section.innerHTML=`<button class="class-head"><span><span class="time">${esc(formatDate(item.starts_at))} · ${esc(formatTime(item.starts_at))}–${esc(formatTime(item.ends_at))}</span><span class="name">${esc(item.title)}${item.age_group?` · ${esc(item.age_group)}`:''}</span></span><span class="count" style="color:${item.status==="cancelled"?"#df6868":item.online_bookable===false?"#85a9df":occupancyColor(list.length,item.capacity)}">${item.status==="cancelled"?"Cancelled":item.online_bookable===false?"Reserved":`${list.length}/${item.capacity}<br>${occupancyLabel(list.length,item.capacity)}`}</span></button><div class="people"></div>`;
     section.querySelector('.class-head').addEventListener('click',()=>section.classList.toggle('open'));
     const people=section.querySelector('.people');
