@@ -53,13 +53,14 @@ async function loadDashboard(){
   const now=new Date(Date.now()-24*60*60*1000).toISOString();
   const [sessionsResult,bookingsResult]=await Promise.all([
     client.from('class_sessions').select('id,title,age_group,starts_at,ends_at,capacity,status').gte('starts_at',now).order('starts_at'),
-    client.from('bookings').select('id,session_id,dancer_name,dancer_age,guardian_name,email,phone,status,marketing_consent,booking_source,cancellation_token,created_at').order('created_at')
+    client.from('bookings').select('id,session_id,dancer_name,dancer_age,guardian_name,email,phone,status,marketing_consent,booking_source,first_source,cancellation_token,created_at').order('created_at')
   ]);
   if(sessionsResult.error||bookingsResult.error){
     root.innerHTML=`<div class="error">${esc(sessionsResult.error?.message||bookingsResult.error?.message||'Could not load bookings.')}</div>`;
     return;
   }
   render(sessionsResult.data,bookingsResult.data);
+  renderCustomers(bookingsResult.data);
 }
 
 function render(sessions,bookings){
@@ -107,3 +108,30 @@ client.auth.onAuthStateChange((event,session)=>{
   if(event==='SIGNED_IN'&&session)start();
 });
 start();
+
+function renderCustomers(bookings){
+  let panel=document.getElementById('customerPanel');
+  if(!panel){panel=document.createElement('section');panel.id='customerPanel';document.getElementById('classes').after(panel);}
+  const groups=new Map();
+  for(const b of bookings){
+    const email=String(b.email||'').trim().toLowerCase();if(!email)continue;
+    if(!groups.has(email))groups.set(email,{email,rows:[]});
+    groups.get(email).rows.push(b);
+  }
+  const customers=[...groups.values()].map(c=>{
+    const last=c.rows[c.rows.length-1],first=c.rows[0];
+    return {email:c.email,name:last.guardian_name,phone:last.phone,first:first.first_source||first.booking_source||'unknown',source:last.booking_source||'unknown',count:c.rows.filter(b=>b.status==='confirmed').length,consent:last.marketing_consent===true};
+  });
+  panel.innerHTML='<h2>Customers</h2><p>Test data · grouped by email · latest recorded consent</p><label>Source <select id="customerSource"><option value="">All sources</option></select></label> <button type="button" id="exportCustomers">EXPORT CSV</button><div id="customerRows"></div>';
+  const select=panel.querySelector('select');
+  for(const source of [...new Set(customers.map(c=>c.source))].sort()){const o=document.createElement('option');o.value=source;o.textContent=source;select.append(o);}
+  const filtered=()=>customers.filter(c=>!select.value||c.source===select.value);
+  function draw(){panel.querySelector('#customerRows').innerHTML=filtered().map(c=>'<div class="person"><strong>'+esc(c.name)+'</strong><div>'+esc(c.email)+'</div><div>'+esc(c.phone)+'</div><div>First source: '+esc(c.first)+' · Latest booking source: '+esc(c.source)+'</div><div>Confirmed bookings: '+c.count+' · Mailing list: '+(c.consent?'Yes':'No')+'</div></div>').join('')||'<p>No customers.</p>';}
+  select.addEventListener('change',draw);draw();
+  panel.querySelector('#exportCustomers').addEventListener('click',()=>{
+    const quote=v=>{let t=String(v??'');if(/^[\s]*[=+@-]/.test(t)||/^[\t\r\n]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"';};
+    const rows=[['Name','Email','Phone','First source','Latest booking source','Confirmed bookings','Latest marketing consent'],...filtered().map(c=>[c.name,c.email,c.phone,c.first,c.source,c.count,c.consent?'Yes':'No'])];
+    const blob=new Blob(['\uFEFF'+rows.map(row=>row.map(quote).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});
+    const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='nellies-test-customers.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  });
+}
