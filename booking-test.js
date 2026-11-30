@@ -78,7 +78,7 @@ function renderClasses(){
     row.innerHTML=`<div>
       <div class="time">${esc(classDate(item.starts_at))} · ${esc(classTime(item.starts_at,item.ends_at))}</div>
       <div class="name">${esc(item.title)}${item.age_group?` · ${esc(item.age_group)}`:''}</div>
-      <div class="detail">${esc(price(item.price_thb))}</div>${classDescription(item)?`<div class="detail" style="margin-top:6px;line-height:1.45">${esc(classDescription(item))}</div>`:""}
+      <div class="detail">${esc(price(item.price_thb))}</div>
       <div class="availability">${left===0?'Fully booked · Waitlist available':`${left} spot${left===1?'':'s'} left`}</div>
     </div><button class="book">${left===0?'WAITLIST':'BOOK'}</button>`;
     row.querySelector('.book').addEventListener('click',()=>openBooking(item,left===0));
