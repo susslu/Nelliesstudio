@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#080808">
+  <title>Nellies Studio | Booking Test</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#090909;color:#f8f8f8;font-family:Arial,Helvetica,sans-serif}main{max-width:600px;margin:auto;padding:28px 17px 34px}header{text-align:center;padding:2px 0 20px}.logo{font-family:Georgia,serif;font-size:clamp(32px,9vw,48px);font-weight:500}.tag{font-size:11px;letter-spacing:4px;margin-top:9px;color:#ddd}.site-nav{display:flex;justify-content:center;gap:22px;margin:0 0 22px}.site-nav a{color:#eee;text-decoration:none;border-bottom:1px solid #777;padding-bottom:6px;font-size:11px;letter-spacing:1px;font-weight:700}.heading{font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#aaa;margin:0 0 13px}.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:16px}.tab{background:transparent;color:#ccc;border:1px solid #555;padding:13px 3px;border-radius:4px;font-weight:700;cursor:pointer}.tab[aria-selected=true]{background:#fff;color:#090909;border-color:#fff}.panel{display:none}.panel.active{display:block}.class{border:1px solid #383838;border-radius:6px;padding:15px 13px;margin-bottom:9px;display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}.time{font-size:12px;color:#bbb;margin-bottom:6px}.name{font-size:16px;font-weight:700;line-height:1.25}.detail{font-size:12px;color:#aaa;margin-top:5px}.availability{font-size:12px;color:#e8cf96;margin-top:5px}.book{background:#fff;color:#090909;border:1px solid #fff;border-radius:4px;padding:11px 15px;font-weight:800;font-size:12px;white-space:nowrap;cursor:pointer}.book[disabled]{background:transparent;color:#eee;border-color:#888;cursor:not-allowed}.note{font-size:12px;color:#bdbdbd;margin-top:12px;line-height:1.5}.foot{text-align:center;border-top:1px solid #333;padding-top:22px;margin-top:25px;color:#aaa;font-size:12px;line-height:1.8}.foot strong{color:#fff;letter-spacing:2px}
+    dialog{width:min(calc(100% - 24px),500px);max-height:94vh;overflow:auto;background:#090909;color:#fff;border:1px solid #555;border-radius:8px;padding:0;box-shadow:0 24px 70px #000}dialog::backdrop{background:rgba(0,0,0,.78)}.modal{padding:20px}.modal-logo{text-align:center;border-bottom:1px solid #333;padding:2px 0 17px}.modal-logo .logo{font-size:30px}.modal-title{text-align:center;font-size:12px;letter-spacing:2px;color:#ccc;margin:18px 0 13px}.selected{border:1px solid #444;border-radius:6px;padding:14px;margin-bottom:14px}.selected h2{font-size:18px;margin:0 0 11px}.facts{display:grid;grid-template-columns:1fr 1fr;gap:10px}.fact-label{color:#888;font-size:10px;letter-spacing:1px;margin-bottom:3px}.fact-value{font-size:13px}.selected-spots{border-top:1px solid #333;margin-top:11px;padding-top:10px;color:#e8cf96;font-size:12px}label{display:block;color:#ccc;font-size:12px;margin:11px 0 5px}input{width:100%;background:#131313;color:#fff;border:1px solid #555;border-radius:5px;padding:12px;font-size:16px}.check{display:flex;gap:9px;align-items:flex-start;margin:14px 0;color:#aaa;font-size:12px;line-height:1.4}.check input{width:17px;height:17px;margin:0}.actions{display:flex;gap:8px}.confirm,.cancel{flex:1;border-radius:5px;padding:13px;font-weight:800;font-size:12px;cursor:pointer}.confirm{background:#fff;color:#090909;border:1px solid #fff}.cancel{background:transparent;color:#ccc;border:1px solid #555}.success{text-align:center;padding:32px 4px 12px}.success-mark{width:48px;height:48px;border:1px solid #fff;border-radius:50%;display:grid;place-items:center;margin:0 auto 14px;font-size:22px}.success h2{font-size:20px}.success p{color:#bbb;font-size:13px;line-height:1.6}.test-link{display:block;text-align:center;color:#bbb;font-size:12px;margin-top:20px}
+    @media(max-width:350px){.class{padding:12px 9px}.name{font-size:14px}.book{padding:10px 11px}.facts{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<main>
+  <header><img src="nellies-logo.png" alt="Nellies Studio" style="display:block;width:min(100%,420px);height:auto;margin:auto"><div class="tag">FIND YOUR RHYTHM</div></header>
+  <nav class="site-nav"><a href="#">CLASSES &amp; BOOKING</a><a href="dance.html">DANCE GALLERY</a></nav>
+  <p class="heading">Choose your day · Book your spot</p>
+  <nav class="tabs" aria-label="Class day"><button class="tab" data-day="tue" aria-selected="true">TUE</button><button class="tab" data-day="wed" aria-selected="false">WED</button><button class="tab" data-day="sat" aria-selected="false">SAT</button><button class="tab" data-day="sun" aria-selected="false">SUN</button></nav>
+  <section id="tue" class="panel active" aria-label="Tuesday classes"></section>
+  <section id="wed" class="panel" aria-label="Wednesday classes"></section>
+  <section id="sat" class="panel" aria-label="Saturday classes"></section>
+  <section id="sun" class="panel" aria-label="Sunday classes"></section>
+  <p class="note">Test version. No real booking emails are sent and the live website is unchanged.</p>
+  <a class="test-link" href="admin-test.html">OPEN TEST ADMIN</a>
+  <div class="foot"><strong>MORE THAN JUST DANCE</strong><div>Private classes available on request</div><div>Nellies Studio · Koh Lanta</div></div>
+</main>
+<dialog id="bookingDialog"><div class="modal" id="modalContent"></div></dialog>
+<script src="booking-test.js"></script>
+</body>
+</html>
