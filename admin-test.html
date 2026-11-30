@@ -41,6 +41,7 @@
     <div class="top-actions">
       <a href="booking-test.html?v=4">CUSTOMER VIEW</a>
       <button id="refresh">REFRESH</button>
+      <button id="manualToggle" aria-expanded="false">+ ADD BOOKING</button>
       <button id="customersToggle" aria-pressed="false">CUSTOMERS</button>
       <button id="statsToggle">STATISTICS</button><button class="logout" id="logout">LOG OUT</button>
     </div>
@@ -48,11 +49,11 @@
   </section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.min.js"></script>
-<script src="admin-test.js?v=11"></script>
+<script src="admin-test.js?v=12"></script>
 <script>
 (function(){
  const c=document.getElementById('customersToggle'),s=document.getElementById('statsToggle'),classes=document.getElementById('classes'),stats=document.getElementById('statsPanel');let view='bookings';
- function sync(){const p=document.getElementById('customerPanel');classes.classList.toggle('hidden',view!=='bookings');if(p)p.classList.toggle('hidden',view!=='customers');stats.classList.toggle('hidden',view!=='stats');c.textContent=view==='customers'?'BOOKINGS':'CUSTOMERS';s.textContent=view==='stats'?'BOOKINGS':'STATISTICS';c.setAttribute('aria-pressed',String(view==='customers'));s.setAttribute('aria-pressed',String(view==='stats'))}
+ function sync(){const m=document.getElementById('manualPanel');if(view!=='bookings'&&m){m.classList.add('hidden');document.getElementById('manualToggle').setAttribute('aria-expanded','false')}document.getElementById('manualToggle').classList.toggle('hidden',view!=='bookings');const p=document.getElementById('customerPanel');classes.classList.toggle('hidden',view!=='bookings');if(p)p.classList.toggle('hidden',view!=='customers');stats.classList.toggle('hidden',view!=='stats');c.textContent=view==='customers'?'BOOKINGS':'CUSTOMERS';s.textContent=view==='stats'?'BOOKINGS':'STATISTICS';c.setAttribute('aria-pressed',String(view==='customers'));s.setAttribute('aria-pressed',String(view==='stats'))}
  c.addEventListener('click',()=>{view=view==='customers'?'bookings':'customers';sync()});s.addEventListener('click',()=>{view=view==='stats'?'bookings':'stats';sync();document.getElementById('refresh').click()});new MutationObserver(sync).observe(classes.parentElement,{childList:true});sync();
 })();
 </script>
