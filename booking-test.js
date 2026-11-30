@@ -1,29 +1,182 @@
-const CLASS_DATA=[
-  {id:'tue-adult-10',day:'tue',weekday:2,time:'10:00–11:00',name:'Adult Dance',price:'400 THB',capacity:8},
-  {id:'tue-kids-7-9',day:'tue',weekday:2,time:'15:30–16:30',name:'Kids Dance · 7–9 Years',price:'350 THB',capacity:8},
-  {id:'tue-kids-10-12',day:'tue',weekday:2,time:'17:00–18:00',name:'Kids Dance · 10–12 Years',price:'350 THB',capacity:8},
-  {id:'tue-teens',day:'tue',weekday:2,time:'18:30–19:30',name:'Teens Dance · 13–15 Years',price:'350 THB',capacity:8},
-  {id:'wed-adult',day:'wed',weekday:3,time:'10:00–11:00',name:'Adult Dance',price:'400 THB',capacity:8},
-  {id:'wed-mini',day:'wed',weekday:3,time:'14:15–15:00',name:'Play & Dance · 5–6 Years',price:'350 THB',capacity:8},
-  {id:'wed-course-7-9',day:'wed',weekday:3,time:'15:30–16:30',name:'8 Weeks Dance Course · 7–9 Years',price:'Course',capacity:8},
-  {id:'wed-course-10-12',day:'wed',weekday:3,time:'17:00–18:00',name:'8 Weeks Dance Course · 10–12 Years',price:'Course',capacity:8},
-  {id:'sat-poi',day:'sat',weekday:6,time:'10:00–11:15',name:'Poi Workshop · Beginner',price:'1,000 THB',capacity:5},
-  {id:'sun-poi',day:'sun',weekday:0,time:'10:00–11:15',name:'Poi Workshop · Advanced',price:'1,000 THB',capacity:5}
-];
-const TEST_KEY='nellies_booking_test_v1';
-const initialBookings=[
-  {id:'demo-1',classId:'tue-kids-7-9',dancer:'Olivia',parent:'Sophie',email:'sophie@example.com',phone:'081 234 5678',marketing:true,createdAt:new Date().toISOString()},
-  {id:'demo-2',classId:'tue-kids-7-9',dancer:'Mali',parent:'Anna',email:'anna@example.com',phone:'082 345 6789',marketing:false,createdAt:new Date().toISOString()},
-  {id:'demo-3',classId:'wed-course-10-12',dancer:'Nellie',parent:'Susan',email:'test@example.com',phone:'083 456 7890',marketing:true,createdAt:new Date().toISOString()}
-];
-function getBookings(){const saved=localStorage.getItem(TEST_KEY);if(saved)return JSON.parse(saved);localStorage.setItem(TEST_KEY,JSON.stringify(initialBookings));return [...initialBookings]}
-function saveBookings(value){localStorage.setItem(TEST_KEY,JSON.stringify(value))}
-function nextDate(weekday){const date=new Date();let add=(weekday-date.getDay()+7)%7;if(add===0)add=7;date.setDate(date.getDate()+add);return date.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Bangkok'})}
-function countFor(classId){return getBookings().filter(b=>b.classId===classId).length}
-function renderClasses(){CLASS_DATA.forEach(item=>{const panel=document.getElementById(item.day);const booked=countFor(item.id);const left=Math.max(0,item.capacity-booked);const row=document.createElement('div');row.className='class';row.innerHTML=`<div><div class="time">${item.time}</div><div class="name">${item.name}</div><div class="detail">${item.price}</div><div class="availability">${left===0?'Fully booked':`${left} spot${left===1?'':'s'} left`}</div></div><button class="book" ${left===0?'disabled':''}>${left===0?'FULLY BOOKED':'BOOK'}</button>`;row.querySelector('.book').addEventListener('click',()=>openBooking(item));panel.appendChild(row)})}
-function refresh(){document.querySelectorAll('.panel').forEach(p=>p.innerHTML='');renderClasses()}
-function openBooking(item){const booked=countFor(item.id);const left=item.capacity-booked;if(left<=0)return;const dialog=document.getElementById('bookingDialog');const modal=document.getElementById('modalContent');modal.innerHTML=`<div class="modal-logo"><img src="nellies-logo.png" alt="Nellies Studio" style="display:block;width:min(100%,330px);height:auto;margin:auto"><div class="tag">FIND YOUR RHYTHM</div></div><div class="modal-title">BOOK YOUR SPOT</div><div class="selected"><h2>${item.name}</h2><div class="facts"><div><div class="fact-label">DATE</div><div class="fact-value">${nextDate(item.weekday)}</div></div><div><div class="fact-label">TIME</div><div class="fact-value">${item.time}</div></div><div><div class="fact-label">PRICE</div><div class="fact-value">${item.price}</div></div><div><div class="fact-label">LOCATION</div><div class="fact-value">Nellies Studio</div></div></div><div class="selected-spots">${left} spot${left===1?'':'s'} left</div></div><form id="bookingForm"><label>Parent / guardian name<input name="parent" required autocomplete="name"></label><label>Dancer's name<input name="dancer" required></label><label>Dancer's age<input name="age" inputmode="numeric" required></label><label>Email address<input name="email" type="email" required autocomplete="email"></label><label>Phone / WhatsApp<input name="phone" type="tel" required autocomplete="tel"></label><label class="check"><input name="marketing" type="checkbox"><span>Yes, send me news about upcoming classes and events.</span></label><div class="actions"><button class="cancel" type="button">CANCEL</button><button class="confirm" type="submit">CONFIRM BOOKING</button></div></form>`;
+const SUPABASE_URL='https://qfkpguzgasxpldvpyjlr.supabase.co';
+const SUPABASE_KEY='sb_publishable_JiaTb-vumn1bRVXA_od93g_Ei5qsnRt';
+const API_HEADERS={
+  apikey:SUPABASE_KEY,
+  Authorization:`Bearer ${SUPABASE_KEY}`,
+  'Content-Type':'application/json'
+};
+let sessions=[];
+
+const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
+const bangkokParts=value=>new Intl.DateTimeFormat('en-GB',{
+  timeZone:'Asia/Bangkok',weekday:'short',day:'numeric',month:'long',year:'numeric',
+  hour:'2-digit',minute:'2-digit',hour12:false
+}).formatToParts(new Date(value)).reduce((a,p)=>(a[p.type]=p.value,a),{});
+const dayKey=value=>({Tue:'tue',Wed:'wed',Sat:'sat',Sun:'sun'})[bangkokParts(value).weekday]||'tue';
+const classDate=value=>{
+  const p=bangkokParts(value);
+  return `${p.weekday}, ${p.day} ${p.month} ${p.year}`;
+};
+const classTime=(start,end)=>{
+  const a=bangkokParts(start),b=bangkokParts(end);
+  return `${a.hour}:${a.minute}–${b.hour}:${b.minute}`;
+};
+const price=value=>value===0?'Free':`${Number(value).toLocaleString('en-US')} THB`;
+
+function currentSource(){
+  const p=new URLSearchParams(location.search);
+  const explicit=p.get('source')||p.get('utm_source');
+  if(explicit)return explicit.toLowerCase().slice(0,100);
+  const ref=document.referrer.toLowerCase();
+  if(ref.includes('instagram'))return 'instagram';
+  if(ref.includes('facebook'))return 'facebook';
+  if(ref.includes('google'))return 'google';
+  return 'direct';
+}
+const bookingSource=currentSource();
+let firstSource=localStorage.getItem('nellies_first_source');
+if(!firstSource){firstSource=bookingSource;localStorage.setItem('nellies_first_source',firstSource)}
+
+async function rpc(name,body={}){
+  const response=await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`,{
+    method:'POST',headers:API_HEADERS,body:JSON.stringify(body)
+  });
+  const data=await response.json().catch(()=>null);
+  if(!response.ok){
+    const message=data?.message||data?.details||'Something went wrong. Please try again.';
+    throw new Error(message);
+  }
+  return data;
+}
+
+async function loadSessions(){
+  document.querySelectorAll('.panel').forEach(p=>p.innerHTML='<div class="note">Loading classes…</div>');
+  try{
+    sessions=await rpc('list_bookable_sessions');
+    renderClasses();
+  }catch(error){
+    document.querySelectorAll('.panel').forEach(p=>p.innerHTML='');
+    document.getElementById('tue').innerHTML=`<div class="note">Could not load classes. ${esc(error.message)}</div>`;
+  }
+}
+
+function renderClasses(){
+  document.querySelectorAll('.panel').forEach(p=>p.innerHTML='');
+  sessions.forEach(item=>{
+    const key=dayKey(item.starts_at);
+    const panel=document.getElementById(key);
+    if(!panel)return;
+    const left=Number(item.spots_left);
+    const row=document.createElement('div');
+    row.className='class';
+    row.innerHTML=`<div>
+      <div class="time">${esc(classDate(item.starts_at))} · ${esc(classTime(item.starts_at,item.ends_at))}</div>
+      <div class="name">${esc(item.title)}${item.age_group?` · ${esc(item.age_group)}`:''}</div>
+      <div class="detail">${esc(price(item.price_thb))}</div>
+      <div class="availability">${left===0?'Fully booked · Waitlist available':`${left} spot${left===1?'':'s'} left`}</div>
+    </div><button class="book">${left===0?'WAITLIST':'BOOK'}</button>`;
+    row.querySelector('.book').addEventListener('click',()=>openBooking(item,left===0));
+    panel.appendChild(row);
+  });
+  document.querySelectorAll('.panel').forEach(panel=>{
+    if(!panel.children.length)panel.innerHTML='<div class="note">No test classes added for this day yet.</div>';
+  });
+}
+
+function openBooking(item,isWaitlist){
+  const dialog=document.getElementById('bookingDialog');
+  const modal=document.getElementById('modalContent');
+  const left=Number(item.spots_left);
+  modal.innerHTML=`<div class="modal-logo"><img src="nellies-logo.png" alt="Nellies Studio" style="display:block;width:min(100%,330px);height:auto;margin:auto"><div class="tag">FIND YOUR RHYTHM</div></div>
+  <div class="modal-title">${isWaitlist?'JOIN THE WAITLIST':'BOOK YOUR SPOT'}</div>
+  <div class="selected"><h2>${esc(item.title)}${item.age_group?` · ${esc(item.age_group)}`:''}</h2>
+    <div class="facts"><div><div class="fact-label">DATE</div><div class="fact-value">${esc(classDate(item.starts_at))}</div></div>
+    <div><div class="fact-label">TIME</div><div class="fact-value">${esc(classTime(item.starts_at,item.ends_at))}</div></div>
+    <div><div class="fact-label">PRICE</div><div class="fact-value">${esc(price(item.price_thb))}</div></div>
+    <div><div class="fact-label">LOCATION</div><div class="fact-value">${esc(item.location_name)}</div></div></div>
+    <div class="selected-spots">${isWaitlist?'Class full · Join the waitlist':`${left} spot${left===1?'':'s'} left`}</div>
+  </div>
+  <form id="bookingForm">
+    <label>Parent / guardian name<input name="parent" minlength="2" maxlength="100" required autocomplete="name"></label>
+    <label>Dancer's name<input name="dancer" minlength="2" maxlength="100" required></label>
+    <label>Dancer's age<input name="age" type="number" min="2" max="99" inputmode="numeric" required></label>
+    <label>Email address<input name="email" type="email" maxlength="254" required autocomplete="email"></label>
+    <label>Phone / WhatsApp<input name="phone" type="tel" minlength="6" maxlength="40" required autocomplete="tel"></label>
+    <label class="check"><input name="marketing" type="checkbox"><span>Yes, send me news about upcoming classes and events.</span></label>
+    <div class="actions"><button class="cancel" type="button">CANCEL</button><button class="confirm" type="submit">${isWaitlist?'JOIN WAITLIST':'CONFIRM BOOKING'}</button></div>
+  </form>`;
   modal.querySelector('.cancel').addEventListener('click',()=>dialog.close());
-  modal.querySelector('#bookingForm').addEventListener('submit',event=>{event.preventDefault();const current=countFor(item.id);if(current>=item.capacity){alert('This class has just become fully booked.');dialog.close();refresh();return}const form=new FormData(event.currentTarget);const bookings=getBookings();bookings.push({id:crypto.randomUUID(),classId:item.id,parent:form.get('parent'),dancer:form.get('dancer'),age:form.get('age'),email:form.get('email'),phone:form.get('phone'),marketing:form.get('marketing')==='on',createdAt:new Date().toISOString()});saveBookings(bookings);modal.innerHTML=`<div class="modal-logo"><img src="nellies-logo.png" alt="Nellies Studio" style="display:block;width:min(100%,330px);height:auto;margin:auto"><div class="tag">FIND YOUR RHYTHM</div></div><div class="success"><div class="success-mark">✓</div><h2>Your spot is booked</h2><p>${item.name}<br>${nextDate(item.weekday)} · ${item.time}<br><br>Test booking saved. No real email was sent.</p><button class="confirm" type="button">DONE</button></div>`;modal.querySelector('.confirm').addEventListener('click',()=>{dialog.close();refresh()})});dialog.showModal()}
-document.querySelectorAll('.tab').forEach(tab=>tab.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',String(t===tab)));document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===tab.dataset.day))}));
-renderClasses();
+  modal.querySelector('#bookingForm').addEventListener('submit',async event=>{
+    event.preventDefault();
+    const button=event.currentTarget.querySelector('.confirm');
+    button.disabled=true;
+    button.textContent='SAVING…';
+    const form=new FormData(event.currentTarget);
+    const common={
+      p_session_id:item.id,
+      p_dancer_name:form.get('dancer'),
+      p_dancer_age:Number(form.get('age')),
+      p_guardian_name:form.get('parent'),
+      p_email:form.get('email'),
+      p_phone:form.get('phone'),
+      p_first_source:firstSource,
+      p_booking_source:bookingSource,
+      p_marketing_consent:form.get('marketing')==='on'
+    };
+    try{
+      const result=isWaitlist
+        ?await rpc('join_waitlist_v2',common)
+        :await rpc('create_booking_v2',{
+          ...common,
+          p_landing_path:location.pathname,
+          p_utm_source:new URLSearchParams(location.search).get('utm_source'),
+          p_utm_medium:new URLSearchParams(location.search).get('utm_medium'),
+          p_utm_campaign:new URLSearchParams(location.search).get('utm_campaign')
+        });
+      const cancelUrl=result.cancellation_token
+        ?`${location.origin}${location.pathname}?cancel=${encodeURIComponent(result.cancellation_token)}`:'';
+      modal.innerHTML=`<div class="modal-logo"><img src="nellies-logo.png" alt="Nellies Studio" style="display:block;width:min(100%,330px);height:auto;margin:auto"><div class="tag">FIND YOUR RHYTHM</div></div>
+      <div class="success"><div class="success-mark">✓</div>
+      <h2>${isWaitlist?'You are on the waitlist':'Thank you for your booking'}</h2>
+      <p><strong>${esc(form.get('dancer'))}</strong> is welcome to Nellies Studio.<br>
+      ${esc(item.title)}<br>${esc(classDate(item.starts_at))} · ${esc(classTime(item.starts_at,item.ends_at))}<br><br>
+      Bring clean shoes and water.<br>See you on the dance floor!</p>
+      ${cancelUrl?`<p><a href="${esc(cancelUrl)}" style="color:#fff">Cancel this booking</a></p>`:''}
+      <p style="font-size:11px">Database test: no email is sent yet.</p>
+      <button class="confirm" type="button">DONE</button></div>`;
+      modal.querySelector('.confirm').addEventListener('click',()=>{dialog.close();loadSessions()});
+    }catch(error){
+      alert(error.message.includes('full')?'The class just became full. Please reload and join the waitlist.':error.message);
+      button.disabled=false;
+      button.textContent=isWaitlist?'JOIN WAITLIST':'CONFIRM BOOKING';
+      await loadSessions();
+    }
+  });
+  dialog.showModal();
+}
+
+async function handleCancellation(){
+  const token=new URLSearchParams(location.search).get('cancel');
+  if(!token)return;
+  const dialog=document.getElementById('bookingDialog');
+  const modal=document.getElementById('modalContent');
+  modal.innerHTML=`<div class="modal-logo"><img src="nellies-logo.png" alt="Nellies Studio" style="display:block;width:min(100%,330px);height:auto;margin:auto"><div class="tag">FIND YOUR RHYTHM</div></div>
+  <div class="success"><h2>Cancel booking?</h2><p>You can cancel online until 4 hours before the class.</p>
+  <div class="actions"><button class="cancel" type="button">KEEP BOOKING</button><button class="confirm" type="button">CANCEL BOOKING</button></div></div>`;
+  modal.querySelector('.cancel').addEventListener('click',()=>{dialog.close();history.replaceState({},'',location.pathname)});
+  modal.querySelector('.confirm').addEventListener('click',async event=>{
+    event.currentTarget.disabled=true;
+    try{
+      await rpc('cancel_booking',{p_cancellation_token:token,p_reason:'Cancelled by customer'});
+      modal.innerHTML='<div class="success"><div class="success-mark">✓</div><h2>Booking cancelled</h2><p>Your place has been released.</p><button class="confirm" type="button">DONE</button></div>';
+      modal.querySelector('.confirm').addEventListener('click',()=>{dialog.close();history.replaceState({},'',location.pathname);loadSessions()});
+    }catch(error){alert(error.message);event.currentTarget.disabled=false}
+  });
+  dialog.showModal();
+}
+
+document.querySelectorAll('.tab').forEach(tab=>tab.addEventListener('click',()=>{
+  document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',String(t===tab)));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===tab.dataset.day));
+}));
+loadSessions().then(handleCancellation);
