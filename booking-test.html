@@ -26,6 +26,25 @@
   <div class="foot"><strong>MORE THAN JUST DANCE</strong><div>Private classes available on request</div><div>Nellies Studio · Koh Lanta</div></div>
 </main>
 <dialog id="bookingDialog"><div class="modal" id="modalContent"></div></dialog>
-<script src="booking-test.js?v=4"></script>
+<p class="note"><label><input type="checkbox" id="testAnalyticsConsent"> Allow anonymous test analytics (optional)</label></p>
+<script>
+(function(){
+ const checkbox=document.getElementById('testAnalyticsConsent');
+ function enable(){
+   if(window.gtag)return;
+   window.dataLayer=window.dataLayer||[];
+   window.gtag=function(){window.dataLayer.push(arguments)};
+   window.gtag('js',new Date());
+   window.gtag('config','G-CJW7F6CV80',{send_page_view:false,page_location:location.origin+location.pathname,page_referrer:'',allow_google_signals:false,allow_ad_personalization_signals:false});
+   const script=document.createElement('script');script.async=true;script.src='https://www.googletagmanager.com/gtag/js?id=G-CJW7F6CV80';document.head.appendChild(script);
+ }
+ checkbox.addEventListener('change',()=>{
+   try{localStorage.setItem('nellies_test_analytics_consent',checkbox.checked?'yes':'no')}catch{}
+   if(checkbox.checked){window['ga-disable-G-CJW7F6CV80']=false;enable()}else{window['ga-disable-G-CJW7F6CV80']=true}
+ });
+ try{checkbox.checked=localStorage.getItem('nellies_test_analytics_consent')==='yes';if(checkbox.checked)enable()}catch{}
+})();
+</script>
+<script src="booking-test.js?v=6"></script>
 </body>
 </html>
