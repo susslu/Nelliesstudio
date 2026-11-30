@@ -31,6 +31,20 @@ document.getElementById('logout').addEventListener('click',async()=>{
   location.replace('admin-test.html');
 });
 document.getElementById('refresh').addEventListener('click',loadDashboard);
+const calendarTest=document.createElement('button');
+calendarTest.type='button';
+calendarTest.textContent='TEST CALENDAR';
+document.getElementById('refresh').after(calendarTest);
+calendarTest.onclick=async()=>{
+ calendarTest.disabled=true;
+ calendarTest.textContent='TESTING…';
+ try {
+ const {data,error}=await client.functions.invoke('studio-calendar-test',{body:{}});
+ alert(!error&&data?.ok?'Google Calendar connection OK':'Calendar connection failed. Check configuration.');
+ }catch{alert('Calendar connection failed.');}
+ finally{calendarTest.disabled=false;calendarTest.textContent='TEST CALENDAR';}
+};
+
 
 async function start(){
   const {data:{session}}=await client.auth.getSession();
