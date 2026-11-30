@@ -1,7 +1,109 @@
-const CLASSES=[
-  {id:'tue-adult-10',label:'Tuesday · Adult Dance',time:'10:00–11:00',capacity:8},{id:'tue-kids-7-9',label:'Tuesday · Kids Dance 7–9',time:'15:30–16:30',capacity:8},{id:'tue-kids-10-12',label:'Tuesday · Kids Dance 10–12',time:'17:00–18:00',capacity:8},{id:'tue-teens',label:'Tuesday · Teens Dance',time:'18:30–19:30',capacity:8},{id:'wed-adult',label:'Wednesday · Adult Dance',time:'10:00–11:00',capacity:8},{id:'wed-mini',label:'Wednesday · Play & Dance 5–6',time:'14:15–15:00',capacity:8},{id:'wed-course-7-9',label:'Wednesday · Course 7–9',time:'15:30–16:30',capacity:8},{id:'wed-course-10-12',label:'Wednesday · Course 10–12',time:'17:00–18:00',capacity:8},{id:'sat-poi',label:'Saturday · Poi Beginner',time:'10:00–11:15',capacity:5},{id:'sun-poi',label:'Sunday · Poi Advanced',time:'10:00–11:15',capacity:5}
-];
-const KEY='nellies_booking_test_v1';
-function bookings(){return JSON.parse(localStorage.getItem(KEY)||'[]')}
-function render(){const root=document.getElementById('classes');root.innerHTML='';CLASSES.forEach((item,index)=>{const list=bookings().filter(b=>b.classId===item.id);const section=document.createElement('section');section.className=`class${index===1?' open':''}`;section.innerHTML=`<button class="class-head"><span><span class="time">${item.time}</span><span class="name">${item.label}</span></span><span class="count">${list.length}/${item.capacity}</span></button><div class="people">${list.length?'':'<div class="empty">No bookings yet</div>'}</div>`;section.querySelector('.class-head').addEventListener('click',()=>section.classList.toggle('open'));const people=section.querySelector('.people');list.forEach(person=>{const row=document.createElement('div');row.className='person';row.innerHTML=`<div><div class="dancer">${person.dancer}</div><div class="parent">Parent: ${person.parent}${person.age?` · Age ${person.age}`:''}${person.marketing?' · Mailing list':''}</div><div class="contact"><a href="mailto:${person.email}">EMAIL</a><a href="tel:${person.phone}">CALL</a><a href="https://wa.me/${String(person.phone).replace(/\D/g,'')}" target="_blank" rel="noopener">WHATSAPP</a></div></div><button class="cancel" type="button">CANCEL BOOKING</button>`;row.querySelector('.cancel').addEventListener('click',()=>{if(!confirm(`Cancel ${person.dancer}'s booking?`))return;localStorage.setItem(KEY,JSON.stringify(bookings().filter(b=>b.id!==person.id)));render()});people.appendChild(row)});root.appendChild(section)})}
-document.getElementById('reset').addEventListener('click',()=>{localStorage.removeItem(KEY);location.href='booking-test.html'});render();
+const SUPABASE_URL='https://qfkpguzgasxpldvpyjlr.supabase.co';
+const SUPABASE_KEY='sb_publishable_JiaTb-vumn1bRVXA_od93g_Ei5qsnRt';
+const ADMIN_EMAIL='nelliesstudiolanta@gmail.com';
+const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const loginView=document.getElementById('loginView');
+const adminView=document.getElementById('adminView');
+const loginStatus=document.getElementById('loginStatus');
+const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
+const formatDate=value=>new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Bangkok',weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date(value));
+const formatTime=value=>new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Bangkok',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(value));
+const whatsapp=phone=>String(phone||'').replace(/\D/g,'');
+
+document.getElementById('sendLink').addEventListener('click',async event=>{
+  event.currentTarget.disabled=true;
+  loginStatus.textContent='Sending…';
+  const {error}=await client.auth.signInWithOtp({
+    email:ADMIN_EMAIL,
+    options:{emailRedirectTo:'https://nelliesstudio.com/admin-test.html',shouldCreateUser:true}
+  });
+  if(error){
+    loginStatus.textContent=error.message;
+    event.currentTarget.disabled=false;
+    return;
+  }
+  loginStatus.textContent='Login link sent. Open the email on this phone and tap the link.';
+  event.currentTarget.textContent='LINK SENT';
+});
+
+document.getElementById('logout').addEventListener('click',async()=>{
+  await client.auth.signOut();
+  location.replace('admin-test.html');
+});
+document.getElementById('refresh').addEventListener('click',loadDashboard);
+
+async function start(){
+  const {data:{session}}=await client.auth.getSession();
+  if(!session)return;
+  const email=(session.user.email||'').toLowerCase();
+  if(email!==ADMIN_EMAIL){
+    await client.auth.signOut();
+    loginStatus.textContent='This account is not authorized.';
+    return;
+  }
+  loginView.classList.add('hidden');
+  adminView.classList.remove('hidden');
+  document.getElementById('adminSub').textContent=`Live test data · signed in as ${email}`;
+  await loadDashboard();
+}
+
+async function loadDashboard(){
+  const root=document.getElementById('classes');
+  root.innerHTML='<div class="loading">Loading bookings…</div>';
+  const now=new Date(Date.now()-24*60*60*1000).toISOString();
+  const [sessionsResult,bookingsResult]=await Promise.all([
+    client.from('class_sessions').select('id,title,age_group,starts_at,ends_at,capacity,status').gte('starts_at',now).order('starts_at'),
+    client.from('bookings').select('id,session_id,dancer_name,dancer_age,guardian_name,email,phone,status,marketing_consent,booking_source,cancellation_token,created_at').order('created_at')
+  ]);
+  if(sessionsResult.error||bookingsResult.error){
+    root.innerHTML=`<div class="error">${esc(sessionsResult.error?.message||bookingsResult.error?.message||'Could not load bookings.')}</div>`;
+    return;
+  }
+  render(sessionsResult.data,bookingsResult.data);
+}
+
+function render(sessions,bookings){
+  const root=document.getElementById('classes');
+  root.innerHTML='';
+  if(!sessions.length){root.innerHTML='<div class="empty">No upcoming classes.</div>';return}
+  sessions.forEach((item,index)=>{
+    const list=bookings.filter(b=>b.session_id===item.id&&b.status==='confirmed');
+    const section=document.createElement('section');
+    section.className=`class${index===0?' open':''}`;
+    section.innerHTML=`<button class="class-head"><span><span class="time">${esc(formatDate(item.starts_at))} · ${esc(formatTime(item.starts_at))}–${esc(formatTime(item.ends_at))}</span><span class="name">${esc(item.title)}${item.age_group?` · ${esc(item.age_group)}`:''}</span></span><span class="count">${list.length}/${item.capacity}</span></button><div class="people"></div>`;
+    section.querySelector('.class-head').addEventListener('click',()=>section.classList.toggle('open'));
+    const people=section.querySelector('.people');
+    if(list.length){
+      const emails=[...new Set(list.map(p=>p.email).filter(Boolean))];
+      const mail=document.createElement('a');
+      mail.className='group-mail';
+      mail.textContent='EMAIL WHOLE GROUP';
+      mail.href=`mailto:?bcc=${encodeURIComponent(emails.join(','))}&subject=${encodeURIComponent('Nellies Studio – '+item.title)}`;
+      people.appendChild(mail);
+    }else{
+      people.innerHTML='<div class="empty">No bookings yet</div>';
+    }
+    list.forEach(person=>{
+      const row=document.createElement('div');
+      row.className='person';
+      row.innerHTML=`<div><div class="dancer">${esc(person.dancer_name)}${person.dancer_age?` · ${person.dancer_age} years`:''}</div><div class="parent">Parent: ${esc(person.guardian_name)}${person.marketing_consent?' · Mailing list':''}<br>Source: ${esc(person.booking_source||'direct')}</div><div class="contact"><a href="mailto:${encodeURIComponent(person.email)}">EMAIL</a><a href="tel:${esc(person.phone)}">CALL</a><a href="https://wa.me/${whatsapp(person.phone)}" target="_blank" rel="noopener">WHATSAPP</a></div></div><button class="cancel-booking" type="button">CANCEL</button>`;
+      row.querySelector('.cancel-booking').addEventListener('click',()=>cancelBooking(person,item));
+      people.appendChild(row);
+    });
+    root.appendChild(section);
+  });
+}
+
+async function cancelBooking(person,item){
+  if(!confirm(`Cancel ${person.dancer_name}'s booking for ${item.title}?`))return;
+  const {error}=await client.from('bookings').update({
+    status:'cancelled',cancelled_at:new Date().toISOString(),cancellation_reason:'Cancelled by admin',updated_at:new Date().toISOString()
+  }).eq('id',person.id);
+  if(error){alert(error.message);return}
+  await loadDashboard();
+}
+
+client.auth.onAuthStateChange((event,session)=>{
+  if(event==='SIGNED_IN'&&session)start();
+});
+start();
