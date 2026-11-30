@@ -52,7 +52,7 @@ async function loadDashboard(){
   root.innerHTML='<div class="loading">Loading bookings…</div>';
   const now=new Date(Date.now()-24*60*60*1000).toISOString();
   const [sessionsResult,bookingsResult]=await Promise.all([
-    client.from('class_sessions').select('id,title,age_group,starts_at,ends_at,capacity,status').order('starts_at'),
+    client.from('class_sessions').select('id,title,age_group,starts_at,ends_at,capacity,status,confirmed_to_run_at').order('starts_at'),
     client.from('bookings').select('id,session_id,dancer_name,dancer_age,guardian_name,email,phone,status,marketing_consent,booking_source,first_source,cancellation_token,created_at').order('created_at')
   ]);
   if(sessionsResult.error||bookingsResult.error){
@@ -86,6 +86,12 @@ function render(sessions,bookings){
     }else{
       people.innerHTML='<div class="empty">No bookings yet</div>';
     }
+    const controls=document.createElement('div');
+    controls.innerHTML='<button type="button">CONFIRM CLASS</button> <select aria-label="Cancellation reason"><option value="">Choose reason</option><option>Not enough participants</option><option>Instructor unavailable</option><option>Other reason</option></select> <button type="button">CANCEL CLASS</button>';
+    const [yes,no]=controls.querySelectorAll('button'),reason=controls.querySelector('select');
+    if(item.confirmed_to_run_at){yes.textContent='CLASS CONFIRMED';yes.disabled=true}
+    async function decide(action){if(action==='cancel'&&!reason.value){alert('Choose reason');return}if(!confirm(action==='cancel'?'Cancel entire class and all bookings?':'Confirm class will run?'))return;const {error}=await client.rpc('admin_class_decision',{p_session_id:item.id,p_decision:action,p_reason:action==='cancel'?reason.value:null});if(error)alert(error.message);else await loadDashboard()}
+    yes.onclick=()=>decide('confirm');no.onclick=()=>decide('cancel');people.append(controls);
     list.forEach(person=>{
       const row=document.createElement('div');
       row.className='person';
