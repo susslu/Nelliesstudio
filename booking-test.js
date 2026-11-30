@@ -23,19 +23,25 @@ const classTime=(start,end)=>{
 };
 const price=value=>value===0?'Free':`${Number(value).toLocaleString('en-US')} THB`;
 
+const params=new URLSearchParams(location.search);
+function readStored(key){try{return sessionStorage.getItem(key)}catch{return null}}
+function writeStored(key,value){try{sessionStorage.setItem(key,value)}catch{}}
 function currentSource(){
-  const p=new URLSearchParams(location.search);
-  const explicit=p.get('source')||p.get('utm_source');
+  const explicit=params.get('source')||params.get('utm_source');
   if(explicit)return explicit.toLowerCase().slice(0,100);
-  const ref=document.referrer.toLowerCase();
-  if(ref.includes('instagram'))return 'instagram';
-  if(ref.includes('facebook'))return 'facebook';
-  if(ref.includes('google'))return 'google';
+  let host='';try{host=new URL(document.referrer).hostname.toLowerCase()}catch{}
+  if(/(^|\.)instagram\.com$/.test(host))return 'instagram';
+  if(/(^|\.)(facebook\.com|fb\.com)$/.test(host))return 'facebook';
+  if(/(^|\.)google\.[a-z.]+$/.test(host))return 'google';
+  if(host===location.hostname)return readStored('nellies_test_source')||'direct';
   return 'direct';
 }
 const bookingSource=currentSource();
-let firstSource=localStorage.getItem('nellies_first_source');
-if(!firstSource){firstSource=bookingSource;localStorage.setItem('nellies_first_source',firstSource)}
+writeStored('nellies_test_source',bookingSource);
+let firstSource=bookingSource;
+try{const previous=localStorage.getItem('nellies_first_source');if(previous)firstSource=previous;else localStorage.setItem('nellies_first_source',firstSource)}catch{}
+const landingPath=readStored('nellies_test_landing')||location.pathname;
+function campaignValue(key){return params.get(key)||readStored('nellies_test_'+key)||null}
 
 async function rpc(name,body={}){
   const response=await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`,{
@@ -128,10 +134,10 @@ function openBooking(item,isWaitlist){
         ?await rpc('join_waitlist_v2',common)
         :await rpc('create_booking_v2',{
           ...common,
-          p_landing_path:location.pathname,
-          p_utm_source:new URLSearchParams(location.search).get('utm_source'),
-          p_utm_medium:new URLSearchParams(location.search).get('utm_medium'),
-          p_utm_campaign:new URLSearchParams(location.search).get('utm_campaign')
+          p_landing_path:landingPath,
+          p_utm_source:campaignValue('utm_source'),
+          p_utm_medium:campaignValue('utm_medium'),
+          p_utm_campaign:campaignValue('utm_campaign')
         });
       const cancelUrl=result.cancellation_token
         ?`${location.origin}${location.pathname}?cancel=${encodeURIComponent(result.cancellation_token)}`:'';
