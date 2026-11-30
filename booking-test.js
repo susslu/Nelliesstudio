@@ -40,7 +40,7 @@ const bookingSource=currentSource();
 writeStored('nellies_test_source',bookingSource);
 let firstSource=bookingSource;
 try{const previous=localStorage.getItem('nellies_first_source');if(previous)firstSource=previous;else localStorage.setItem('nellies_first_source',firstSource)}catch{}
-const landingPath=readStored('nellies_test_landing')||location.pathname;
+const landingPath=params.get('landing')==='watch'?'/watch':(params.has('source')||params.has('utm_source'))?location.pathname:readStored('nellies_test_landing')||location.pathname;
 function campaignValue(key){return params.get(key)||readStored('nellies_test_'+key)||null}
 
 async function rpc(name,body={}){
@@ -143,7 +143,7 @@ function openBooking(item,isWaitlist){
       // Do not send names, contact details, ages, tokens or URLs to analytics.
       try {
         if(typeof window.gtag==='function' && localStorage.getItem('nellies_test_analytics_consent')==='yes'){
-          const allowed=['direct','facebook','instagram','google','google_maps','flyer','unknown'];
+          const allowed=['direct','facebook','instagram','google','google_maps','flyer','flyer_video','unknown'];
           window.gtag('event',isWaitlist?'test_waitlist_joined':'test_booking_completed',{
             booking_source:allowed.includes(bookingSource)?bookingSource:'unknown',
             first_source:allowed.includes(firstSource)?firstSource:'unknown',
