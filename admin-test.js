@@ -52,14 +52,15 @@ async function loadDashboard(){
   root.innerHTML='<div class="loading">Loading bookings…</div>';
   const now=new Date(Date.now()-24*60*60*1000).toISOString();
   const [sessionsResult,bookingsResult]=await Promise.all([
-    client.from('class_sessions').select('id,title,age_group,starts_at,ends_at,capacity,status').gte('starts_at',now).order('starts_at'),
+    client.from('class_sessions').select('id,title,age_group,starts_at,ends_at,capacity,status').order('starts_at'),
     client.from('bookings').select('id,session_id,dancer_name,dancer_age,guardian_name,email,phone,status,marketing_consent,booking_source,first_source,cancellation_token,created_at').order('created_at')
   ]);
   if(sessionsResult.error||bookingsResult.error){
     root.innerHTML=`<div class="error">${esc(sessionsResult.error?.message||bookingsResult.error?.message||'Could not load bookings.')}</div>`;
     return;
   }
-  render(sessionsResult.data,bookingsResult.data);
+  render(sessionsResult.data.filter(x=>x.starts_at>=now),bookingsResult.data);
+  renderStatistics(sessionsResult.data,bookingsResult.data);
   renderCustomers(bookingsResult.data);
 }
 
@@ -135,4 +136,42 @@ function renderCustomers(bookings){
     const blob=new Blob(['\uFEFF'+rows.map(row=>row.map(quote).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});
     const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='nellies-test-customers.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   });
+}
+
+function renderStatistics(sessions,bookings){
+ const panel=document.getElementById('statsPanel');if(!panel)return;
+ const old=panel.querySelector('select')?.value||'week';
+ panel.innerHTML='<h2>Statistics</h2><p class="sub">Test data · Thailand time · refresh for latest data</p><label>Period <select id="statsPeriod"><option value="week">This week</option><option value="lastweek">Last week</option><option value="month">This month</option><option value="lastmonth">Last month</option><option value="all">All time</option></select></label><div id="statsBody"></div>';
+ const select=panel.querySelector('select');select.value=old;
+ const day=v=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(v));
+ const date=v=>new Date(day(v)+'T00:00:00Z');
+ const iso=d=>d.toISOString().slice(0,10);
+ const add=(d,n)=>new Date(+d+n*86400000);
+ const key=b=>JSON.stringify([String(b.email||'').trim().toLowerCase(),String(b.dancer_name||'').trim().toLowerCase()]);
+ const colors=['#7299df','#d87ca8','#e7b55e','#54b5a3','#8fbd70','#a28ad4','#dc896a','#92929b'];
+ const labels={facebook:'Facebook',instagram:'Instagram',google_maps:'Google Maps',google:'Google Search',flyer_video:'Flyer video (estimated)',flyer:'Flyer',direct:'Direct / unknown',whatsapp:'WhatsApp',phone:'Phone',walk_in:'Walk-in',recommendation:'Recommendation',unknown:'Unknown'};
+ function draw(){
+ const today=date(Date.now()), monday=add(today,-((today.getUTCDay()+6)%7));
+ let lo='',hi='9999-12-31';
+ if(select.value==='week'){lo=iso(monday);hi=iso(add(monday,7))}
+ if(select.value==='lastweek'){lo=iso(add(monday,-7));hi=iso(monday)}
+ if(select.value==='month'||select.value==='lastmonth'){const y=today.getUTCFullYear(),m=today.getUTCMonth()+(select.value==='lastmonth'?-1:0);lo=iso(new Date(Date.UTC(y,m,1)));hi=iso(new Date(Date.UTC(y,m+1,1)))}
+ const within=v=>v&&day(v)>=lo&&day(v)<hi;
+ const rows=bookings.filter(b=>within(b.created_at)), confirmed=rows.filter(b=>b.status==='confirmed'), cancelled=rows.filter(b=>b.status==='cancelled');
+ const prior=new Set(bookings.filter(b=>b.status==='confirmed'&&day(b.created_at)<lo).map(key));
+ const unique=new Set(confirmed.map(key)), returning=[...unique].filter(k=>prior.has(k)).length;
+ const cls=sessions.filter(x=>within(x.starts_at)&&x.status!=='cancelled'), ids=new Set(cls.map(x=>x.id));
+ const seats=cls.reduce((n,x)=>n+Number(x.capacity||0),0), filled=bookings.filter(b=>b.status==='confirmed'&&ids.has(b.session_id)).length;
+ const counts=new Map();for(const b of confirmed){const k=b.booking_source||'unknown';counts.set(k,(counts.get(k)||0)+1)}
+ const sources=[...counts].sort((a,b)=>b[1]-a[1]);let offset=0;
+ const rings=sources.map(([k,n],i)=>{const pct=n/confirmed.length*100,part='<circle cx="100" cy="100" r="72" fill="none" stroke="'+colors[i%colors.length]+'" stroke-width="30" pathLength="100" stroke-dasharray="'+pct+' '+(100-pct)+'" stroke-dashoffset="'+(-offset)+'" transform="rotate(-90 100 100)"/>';offset+=pct;return part}).join('');
+ const legend=sources.map(([k,n],i)=>'<div class="statline"><span><i style="background:'+colors[i%colors.length]+'"></i>'+esc(labels[k]||k)+'</span><strong>'+n+' · '+Math.round(n/confirmed.length*100)+'%</strong></div>').join('');
+ const weeks=Array.from({length:8},(_,i)=>add(monday,(i-7)*7)).map(d=>[iso(d),bookings.filter(b=>b.status==='confirmed'&&day(b.created_at)>=iso(d)&&day(b.created_at)<iso(add(d,7))).length]);
+ const max=Math.max(1,...weeks.map(x=>x[1]));
+ const bar=(label,n,total)=>'<div class="statline"><span>'+esc(label)+'</span><strong>'+n+'/'+total+'</strong></div><div class="statbar"><div style="width:'+Math.min(100,total?n/total*100:0)+'%"></div></div>';
+ const groups=new Map();for(const x of cls){const k=x.title+' · '+(x.age_group||'');const g=groups.get(k)||[0,0];g[0]+=bookings.filter(b=>b.status==='confirmed'&&b.session_id===x.id).length;g[1]+=Number(x.capacity||0);groups.set(k,g)}
+ const metric=(label,value)=>'<div class="statcard"><small>'+label+'</small><strong>'+value+'</strong></div>';
+ panel.querySelector('#statsBody').innerHTML='<div class="statgrid">'+metric('Confirmed bookings',confirmed.length)+metric('Cancelled bookings',cancelled.length)+metric('Class occupancy',seats?Math.round(filled/seats*100)+'%':'—')+metric('Unique dancers',unique.size)+'</div><div class="statcard"><h3>Booking sources</h3><svg viewBox="0 0 200 200" style="display:block;width:min(100%,250px);margin:auto" role="img" aria-label="Confirmed bookings by source"><circle cx="100" cy="100" r="72" fill="none" stroke="#333" stroke-width="30"/>'+rings+'<text x="100" y="99" fill="white" font-size="30" text-anchor="middle">'+confirmed.length+'</text><text x="100" y="118" fill="#aaa" font-size="11" text-anchor="middle">Bookings</text></svg>'+ (legend||'<p>No confirmed bookings in this period.</p>')+'</div><div class="statcard"><h3>Booking growth · last 8 weeks</h3>'+weeks.map(([d,n])=>bar(d,n,max).replace(n+'/'+max+'</strong>',n+'</strong>')).join('')+'</div><div class="statcard"><h3>Class occupancy</h3>'+([...groups].map(([k,g])=>bar(k,g[0],g[1])).join('')||'<p>No classes in this period.</p>')+'<p class="sub">Based on class date, not booking date.</p></div><div class="statcard"><h3>New vs returning dancers</h3>'+bar('New in recorded history',unique.size-returning,unique.size)+bar('Returning from earlier periods',returning,unique.size)+'<p class="sub">Matched by dancer name and email. Cancellations counted by original booking date. Revenue not tracked yet.</p></div>';
+ }
+ select.addEventListener('change',draw);draw();
 }
