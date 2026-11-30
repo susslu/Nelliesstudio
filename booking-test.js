@@ -78,7 +78,7 @@ function renderClasses(){
     row.innerHTML=`<div>
       <div class="time">${esc(classDate(item.starts_at))} · ${esc(classTime(item.starts_at,item.ends_at))}</div>
       <div class="name">${esc(item.title)}${item.age_group?` · ${esc(item.age_group)}`:''}</div>
-      <div class="detail">${esc(price(item.price_thb))}</div>
+      <div class="detail">${esc(price(item.price_thb))}</div>${classDescription(item)?`<div class="detail" style="margin-top:6px;line-height:1.45">${esc(classDescription(item))}</div>`:""}
       <div class="availability">${left===0?'Fully booked · Waitlist available':`${left} spot${left===1?'':'s'} left`}</div>
     </div><button class="book">${left===0?'WAITLIST':'BOOK'}</button>`;
     row.querySelector('.book').addEventListener('click',()=>openBooking(item,left===0));
@@ -96,7 +96,7 @@ function openBooking(item,isWaitlist){
   modal.innerHTML=`<div class="modal-logo"><img src="nellies-logo.png" alt="Nellies Studio" style="display:block;width:min(100%,330px);height:auto;margin:auto"><div class="tag">FIND YOUR RHYTHM</div></div>
   <div class="modal-title">${isWaitlist?'JOIN THE WAITLIST':'BOOK YOUR SPOT'}</div>
   <div class="selected"><h2>${esc(item.title)}${item.age_group?` · ${esc(item.age_group)}`:''}</h2>
-    <div class="facts"><div><div class="fact-label">DATE</div><div class="fact-value">${esc(classDate(item.starts_at))}</div></div>
+    ${classDescription(item)?`<p style="line-height:1.5">${esc(classDescription(item))}</p>`:""}<div class="facts"><div><div class="fact-label">DATE</div><div class="fact-value">${esc(classDate(item.starts_at))}</div></div>
     <div><div class="fact-label">TIME</div><div class="fact-value">${esc(classTime(item.starts_at,item.ends_at))}</div></div>
     <div><div class="fact-label">PRICE</div><div class="fact-value">${esc(price(item.price_thb))}</div></div>
     <div><div class="fact-label">LOCATION</div><div class="fact-value">${esc(item.location_name)}</div></div></div>
@@ -199,3 +199,5 @@ document.querySelectorAll('.tab').forEach(tab=>tab.addEventListener('click',()=>
   document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===tab.dataset.day));
 }));
 loadSessions().then(handleCancellation);
+
+function classDescription(item){const t=String(item.title||'').toLowerCase(),a=String(item.age_group||'');if(t.includes('course')||t.includes('poi'))return '';if(t.includes('adult'))return 'Dance, move and have fun! Learn choreography in a relaxed atmosphere. All levels welcome.';if(t.includes('mini')||t.includes('play'))return 'Fun and playful dance with music, rhythm and movement!';if(t.includes('teen'))return 'Explore Hip Hop, K-Pop & Street Dance! Build skills, confidence and creativity.';if(t.includes('kids')&&a.includes('7'))return 'Fun Hip Hop, K-Pop & Street Dance! Learn new moves and build confidence.';if(t.includes('kids')&&a.includes('10'))return 'Energetic Hip Hop, K-Pop & Street Dance! Learn choreography and develop your dance skills.';return ''}
