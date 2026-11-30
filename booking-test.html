@@ -14,8 +14,7 @@
 <body>
 <main>
   <header><img src="nellies-logo.png" alt="Nellies Studio" style="display:block;width:min(100%,420px);height:auto;margin:auto"><div class="tag">FIND YOUR RHYTHM</div></header>
-  <nav class="site-nav"><a href="#">CLASSES &amp; BOOKING</a><a href="dance.html">DANCE GALLERY</a></nav>
-  <nav class="tabs" style="grid-template-columns:1fr 1fr" aria-label="Booking sections"><button id="scheduleTab" class="tab" aria-selected="true">SCHEDULE</button><button id="ourClassesTab" class="tab" aria-selected="false">OUR CLASSES</button></nav><div id="scheduleView"><p class="heading">Choose your day · Book your spot</p>
+  <nav class="tabs" style="grid-template-columns:repeat(3,minmax(0,1fr));gap:5px" aria-label="Booking sections"><button id="scheduleTab" class="tab" aria-selected="true">SCHEDULE</button><button id="ourClassesTab" class="tab" aria-selected="false">OUR CLASSES</button><a class="tab" href="dance.html" style="display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;font-size:11px">DANCE GALLERY</a></nav><div id="scheduleView"><p class="heading">Choose your day · Book your spot</p>
   <nav class="tabs" aria-label="Class day"><button class="tab" data-day="tue" aria-selected="true">TUE</button><button class="tab" data-day="wed" aria-selected="false">WED</button><button class="tab" data-day="sat" aria-selected="false">SAT</button><button class="tab" data-day="sun" aria-selected="false">SUN</button></nav>
   <section id="tue" class="panel active" aria-label="Tuesday classes"></section>
   <section id="wed" class="panel" aria-label="Wednesday classes"></section>
@@ -45,7 +44,7 @@
  try{checkbox.checked=localStorage.getItem('nellies_test_analytics_consent')==='yes';if(checkbox.checked)enable()}catch{}
 })();
 </script>
-<script src="booking-test.js?v=15"></script>
+<script src="booking-test.js?v=16"></script>
 <script>
 (function(){const a=document.getElementById('scheduleTab'),b=document.getElementById('ourClassesTab'),s=document.getElementById('scheduleView'),c=document.getElementById('ourClassesView');const items=[['Adult Dance','Adults','400 THB · 60 min'],['Kids Dance','7–9 years','350 THB · 60 min'],['Kids Dance','10–12 years','350 THB · 60 min'],['Mini Dance','5–6 years','350 THB · 45 min'],['Teens Dance','12–16 years','350 THB · 60 min']];c.innerHTML=items.map(([title,age,price])=>'<article class="class" style="display:block"><div class="name">'+esc(title+' · '+age)+'</div><div class="detail" style="line-height:1.5">'+esc(classDescription({title,age_group:age}))+'</div><div class="detail">'+esc(price)+'</div></article>').join('')+'<button class="book" id="backSchedule">VIEW SCHEDULE</button>';function show(classes){s.hidden=classes;c.hidden=!classes;a.setAttribute('aria-selected',String(!classes));b.setAttribute('aria-selected',String(classes))}a.onclick=()=>show(false);b.onclick=()=>show(true);document.getElementById('backSchedule').onclick=()=>show(false)})();
 </script></body>
