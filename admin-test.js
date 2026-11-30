@@ -59,6 +59,7 @@ async function loadDashboard(){
     root.innerHTML=`<div class="error">${esc(sessionsResult.error?.message||bookingsResult.error?.message||'Could not load bookings.')}</div>`;
     return;
   }
+  renderManual(sessionsResult.data,bookingsResult.data);
   render(sessionsResult.data.filter(x=>x.starts_at>=now),bookingsResult.data);
   renderStatistics(sessionsResult.data,bookingsResult.data);
   renderCustomers(bookingsResult.data);
@@ -115,8 +116,8 @@ function renderCustomers(bookings){
   if(!panel){panel=document.createElement('section');panel.id='customerPanel';document.getElementById('classes').after(panel);}
   const groups=new Map();
   for(const b of bookings){
-    const email=String(b.email||'').trim().toLowerCase();if(!email)continue;
-    const key=JSON.stringify([email,String(b.dancer_name||'').trim().toLowerCase()]);
+    const email=String(b.email||'').trim().toLowerCase();if(!email&&!b.phone)continue;
+    const key=JSON.stringify([email||'phone:'+String(b.phone).replace(/\D/g,''),String(b.dancer_name||'').trim().toLowerCase()]);
     if(!groups.has(key))groups.set(key,{email,rows:[]});
     groups.get(key).rows.push(b);
   }
@@ -149,7 +150,7 @@ function renderStatistics(sessions,bookings){
  const date=v=>new Date(day(v)+'T00:00:00Z');
  const iso=d=>d.toISOString().slice(0,10);
  const add=(d,n)=>new Date(+d+n*86400000);
- const key=b=>JSON.stringify([String(b.email||'').trim().toLowerCase(),String(b.dancer_name||'').trim().toLowerCase()]);
+ const key=b=>JSON.stringify([(String(b.email||'').trim().toLowerCase()||'phone:'+String(b.phone||'').replace(/\D/g,'')),String(b.dancer_name||'').trim().toLowerCase()]);
  const colors=['#7299df','#d87ca8','#e7b55e','#54b5a3','#8fbd70','#a28ad4','#dc896a','#92929b'];
  const sourceColor=k=>({facebook:'#7299df',instagram:'#d87ca8',google_maps:'#e7b55e',google:'#a28ad4',flyer_video:'#54b5a3',flyer:'#46a99b',direct:'#92929b',whatsapp:'#8fbd70',phone:'#dc896a',walk_in:'#b4a36e',recommendation:'#c98be1'}[k]||'#777');
  const labels={facebook:'Facebook',instagram:'Instagram',google_maps:'Google Maps',google:'Google Search',flyer_video:'Flyer video (estimated)',flyer:'Flyer',direct:'Direct / unknown',whatsapp:'WhatsApp',phone:'Phone',walk_in:'Walk-in',recommendation:'Recommendation',unknown:'Unknown'};
@@ -180,4 +181,16 @@ function renderStatistics(sessions,bookings){
  panel.querySelector('#statsBody').innerHTML='<div class="statgrid">'+metric('Confirmed bookings',confirmed.length)+metric('Cancelled bookings',cancelled.length)+metric('Class occupancy',seats?Math.round(filled/seats*100)+'%':'—')+metric('Unique dancers',unique.size)+'</div><div class="statcard"><h3>Booking sources</h3><svg viewBox="0 0 200 200" style="display:block;width:min(100%,250px);margin:auto" role="img" aria-label="Confirmed bookings by source"><circle cx="100" cy="100" r="72" fill="none" stroke="#333" stroke-width="30"/>'+rings+'<text x="100" y="99" fill="white" font-size="30" text-anchor="middle">'+confirmed.length+'</text><text x="100" y="118" fill="#aaa" font-size="11" text-anchor="middle">Bookings</text></svg>'+ (legend||'<p>No confirmed bookings in this period.</p>')+'</div><div class="statcard"><h3>Booking growth · last 8 weeks</h3>'+trend+'</div><div class="statcard"><h3>Class occupancy</h3>'+(occupancy||'<p>No classes in this period.</p>')+'<p class="sub">Based on class date, not booking date.</p></div><div class="statcard"><h3>New vs returning dancers</h3>'+bar('New in recorded history',unique.size-returning,unique.size)+bar('Returning from earlier periods',returning,unique.size)+'<p class="sub">Matched by dancer name and email. Cancellations counted by original booking date. Revenue not tracked yet.</p></div>';
  }
  select.addEventListener('change',draw);draw();
+}
+
+function renderManual(sessions,bookings){
+ let panel=document.getElementById('manualPanel');
+ if(!panel){panel=document.createElement('section');panel.id='manualPanel';document.getElementById('classes').before(panel);}
+ panel.innerHTML='<details class="statcard"><summary style="cursor:pointer;font-weight:bold">+ ADD BOOKING</summary><form id="manualForm" style="display:grid;gap:10px;margin-top:15px"><label>Class<select name="session" required></select></label><label>Dancer name<input name="dancer" required minlength="2" maxlength="100"></label><label>Age<input name="age" type="number" min="2" max="99" required></label><label>Parent / contact (required for children)<input name="guardian" maxlength="100"></label><label>Email<input name="email" type="email" maxlength="254"></label><label>Phone<input name="phone" type="tel" minlength="6" maxlength="40"></label><small>At least one contact method required.</small><label>Booking source<select name="source" required><option value="">Choose source</option></select></label><label><input name="consent" type="checkbox" style="width:auto"> Customer agreed to marketing emails</label><button type="submit">SAVE BOOKING</button><div role="status" id="manualStatus"></div></form></details>';
+ const f=panel.querySelector('form'), sel=f.elements.session;
+ for(const x of sessions.filter(x=>x.status==='scheduled'&&new Date(x.starts_at)>new Date())){const n=bookings.filter(b=>b.session_id===x.id&&b.status==='confirmed').length;const o=new Option(x.title+' · '+formatDate(x.starts_at)+' '+formatTime(x.starts_at)+' · '+n+'/'+x.capacity,x.id);o.disabled=n>=x.capacity;sel.add(o);}
+ sel.selectedIndex=-1;
+ for(const [k,v] of Object.entries({whatsapp:'WhatsApp',phone:'Phone',walk_in:'Walk-in',facebook:'Facebook',instagram:'Instagram',google_maps:'Google Maps',flyer:'Flyer',recommendation:'Recommendation',other:'Other'}))f.elements.source.add(new Option(v,k));
+ f.querySelectorAll('input:not([type=checkbox]),select').forEach(x=>{x.style.cssText='display:block;width:100%;box-sizing:border-box;background:#111;color:white;border:1px solid #555;border-radius:5px;padding:10px;margin-top:4px'});
+ f.addEventListener('submit',async ev=>{ev.preventDefault();const d=new FormData(f),status=panel.querySelector('#manualStatus'),btn=f.querySelector('button');const email=String(d.get('email')).trim(),phone=String(d.get('phone')).trim(),age=Number(d.get('age')),guardian=String(d.get('guardian')).trim();if(!email&&!phone){status.textContent='Enter email or phone.';return}if(age<18&&guardian.length<2){status.textContent='Enter parent name.';return}if(d.has('consent')&&!email){status.textContent='Email required for mailing list.';return}btn.disabled=true;try{const {error}=await client.rpc('admin_add_booking',{p_session_id:d.get('session'),p_dancer_name:String(d.get('dancer')).trim(),p_dancer_age:age,p_guardian_name:guardian,p_email:email||null,p_phone:phone||null,p_source:d.get('source'),p_consent:d.has('consent')});if(error)throw error;await loadDashboard();alert('Booking saved.');}catch(e){status.textContent=e.message||'Could not save booking.';btn.disabled=false;}});
 }
