@@ -1,7 +1,51 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#080808"><title>Nellies Studio | Test Admin</title>
-  <style>*{box-sizing:border-box}body{margin:0;background:#090909;color:#f8f8f8;font-family:Arial,Helvetica,sans-serif}main{max-width:680px;margin:auto;padding:25px 16px 40px}header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #333;padding-bottom:15px;margin-bottom:18px}.logo{font:500 25px Georgia,serif}.admin{font-size:11px;letter-spacing:2px;color:#aaa}h1{font-size:24px;margin:0}.sub{color:#aaa;font-size:13px;margin:5px 0 18px}.class{border:1px solid #3d3d3d;border-radius:7px;margin-bottom:11px;overflow:hidden}.class-head{width:100%;background:transparent;color:#fff;border:0;padding:14px;text-align:left;display:flex;justify-content:space-between;align-items:center;cursor:pointer}.time{font-size:12px;color:#aaa;margin-bottom:4px}.name{font-weight:700}.count{color:#e8cf96;font-size:13px}.people{display:none;border-top:1px solid #333;padding:4px 13px 13px}.class.open .people{display:block}.person{display:grid;grid-template-columns:1fr auto;gap:8px;padding:11px 0;border-bottom:1px solid #2d2d2d}.person:last-child{border:0}.dancer{font-size:14px;font-weight:700}.parent{font-size:12px;color:#aaa;margin-top:3px}.contact{display:flex;gap:7px;flex-wrap:wrap;margin-top:7px}.contact a,.cancel{color:#fff;border:1px solid #555;border-radius:4px;padding:7px 9px;text-decoration:none;background:transparent;font-size:11px;cursor:pointer}.cancel{color:#efb6b6}.empty{color:#888;font-size:12px;padding:10px 0}.top-actions{display:flex;gap:8px;margin-bottom:17px}.top-actions a,.reset{border:1px solid #555;background:transparent;color:#fff;border-radius:4px;padding:10px 12px;text-decoration:none;font-size:12px;cursor:pointer}.reset{color:#bbb}@media(max-width:420px){.person{grid-template-columns:1fr}.person>button{justify-self:start}}</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#080808">
+  <meta name="referrer" content="no-referrer">
+  <title>Nellies Studio | Test Admin</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#090909;color:#f8f8f8;font-family:Arial,Helvetica,sans-serif}
+    main{max-width:680px;margin:auto;padding:25px 16px 40px}header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #333;padding-bottom:15px;margin-bottom:18px}
+    .admin{font-size:11px;letter-spacing:2px;color:#aaa}h1{font-size:24px;margin:0}.sub{color:#aaa;font-size:13px;margin:5px 0 18px;line-height:1.5}
+    .login{border:1px solid #444;border-radius:8px;padding:22px 16px;text-align:center}.login img{width:min(100%,300px);height:auto}.login h1{margin:18px 0 8px}.login-email{border:1px solid #444;border-radius:5px;padding:12px;margin:17px 0;color:#ddd;font-size:13px}
+    .primary,.secondary{border-radius:5px;padding:12px 14px;font-weight:800;font-size:12px;cursor:pointer}.primary{background:#fff;color:#090909;border:1px solid #fff}.secondary{background:transparent;color:#fff;border:1px solid #555}
+    .status{color:#e8cf96;font-size:12px;line-height:1.5;margin-top:12px}.hidden{display:none!important}
+    .class{border:1px solid #3d3d3d;border-radius:7px;margin-bottom:11px;overflow:hidden}.class-head{width:100%;background:transparent;color:#fff;border:0;padding:14px;text-align:left;display:flex;justify-content:space-between;align-items:center;cursor:pointer}
+    .time{font-size:12px;color:#aaa;margin-bottom:4px}.name{font-weight:700}.count{color:#e8cf96;font-size:13px}.people{display:none;border-top:1px solid #333;padding:4px 13px 13px}.class.open .people{display:block}
+    .person{display:grid;grid-template-columns:1fr auto;gap:8px;padding:11px 0;border-bottom:1px solid #2d2d2d}.person:last-child{border:0}.dancer{font-size:14px;font-weight:700}.parent{font-size:12px;color:#aaa;margin-top:3px;line-height:1.5}
+    .contact{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}.contact a,.cancel-booking,.group-mail{color:#fff;border:1px solid #555;border-radius:4px;padding:7px 9px;text-decoration:none;background:transparent;font-size:11px;cursor:pointer}.cancel-booking{color:#efb6b6}.group-mail{margin:8px 0 4px}
+    .empty{color:#888;font-size:12px;padding:10px 0}.top-actions{display:flex;gap:8px;margin-bottom:17px;flex-wrap:wrap}.top-actions a,.top-actions button{border:1px solid #555;background:transparent;color:#fff;border-radius:4px;padding:10px 12px;text-decoration:none;font-size:12px;cursor:pointer}.logout{margin-left:auto!important;color:#bbb!important}
+    .loading{color:#aaa;padding:20px 0}.error{color:#efb6b6;font-size:13px;line-height:1.5}
+    @media(max-width:420px){.person{grid-template-columns:1fr}.person>button{justify-self:start}.logout{margin-left:0!important}}
+  </style>
 </head>
-<body><main><header><img src="nellies-logo.png" alt="Nellies Studio" style="display:block;width:min(65%,260px);height:auto"><div class="admin">TEST ADMIN</div></header><h1>Bookings</h1><div class="sub">Test data only · stored on this device</div><div class="top-actions"><a href="booking-test.html">CUSTOMER VIEW</a><button class="reset" id="reset">RESET TEST DATA</button></div><div id="classes"></div></main><script src="admin-test.js"></script></body></html>
+<body>
+<main>
+  <section id="loginView" class="login">
+    <img src="nellies-logo.png" alt="Nellies Studio">
+    <h1>Studio admin</h1>
+    <div class="sub">A secure sign-in link will be sent to the studio email.</div>
+    <div class="login-email">nelliesstudiolanta@gmail.com</div>
+    <button class="primary" id="sendLink">SEND LOGIN LINK</button>
+    <div class="status" id="loginStatus"></div>
+  </section>
+
+  <section id="adminView" class="hidden">
+    <header><img src="nellies-logo.png" alt="Nellies Studio" style="display:block;width:min(65%,260px);height:auto"><div class="admin">TEST ADMIN</div></header>
+    <h1>Bookings</h1>
+    <div class="sub" id="adminSub">Live test data · Nellies Studio</div>
+    <div class="top-actions">
+      <a href="booking-test.html?v=4">CUSTOMER VIEW</a>
+      <button id="refresh">REFRESH</button>
+      <button class="logout" id="logout">LOG OUT</button>
+    </div>
+    <div id="classes"><div class="loading">Loading bookings…</div></div>
+  </section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.min.js"></script>
+<script src="admin-test.js?v=2"></script>
+</body>
+</html>
