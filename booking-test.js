@@ -109,6 +109,7 @@ function openBooking(item,isWaitlist){
     <label>Email address<input name="email" type="email" maxlength="254" required autocomplete="email"></label>
     <label>Phone / WhatsApp<input name="phone" type="tel" minlength="6" maxlength="40" required autocomplete="tel"></label>
     <label class="check"><input name="marketing" type="checkbox"><span>Yes, send me news about upcoming classes and events.</span></label>
+    <p style="font-size:12px;line-height:1.5"><strong>Class &amp; cancellation policy</strong><br>A minimum of 4 participants is required. If there are too few bookings, the class will be cancelled no later than 3 hours before it starts and you will be notified by email. You can cancel your booking up to 4 hours before class starts. Emergency cancellations may occur later.</p>
     <div class="actions"><button class="cancel" type="button">CANCEL</button><button class="confirm" type="submit">${isWaitlist?'JOIN WAITLIST':'CONFIRM BOOKING'}</button></div>
   </form>`;
   modal.querySelector('.cancel').addEventListener('click',()=>dialog.close());
@@ -160,8 +161,9 @@ function openBooking(item,isWaitlist){
       <p><strong>${esc(form.get('dancer'))}</strong> is welcome to Nellies Studio.<br>
       ${esc(item.title)}<br>${esc(classDate(item.starts_at))} · ${esc(classTime(item.starts_at,item.ends_at))}<br><br>
       Bring sneakers and water.<br>See you on the dance floor!</p>
+      <p style="font-size:12px;line-height:1.5">A minimum of 4 participants is required. If there are too few bookings, the class will be cancelled no later than 3 hours before it starts and you will be notified by email. You can cancel your booking up to 4 hours before class starts. Emergency cancellations may occur later.</p>
       ${cancelUrl?`<p><a href="${esc(cancelUrl)}" style="color:#fff">Cancel this booking</a></p>`:''}
-      <p style="font-size:11px">Database test: no email is sent yet.</p>
+      <p style="font-size:11px">Database test: confirmation emails are sent to the studio only.</p>
       <button class="confirm" type="button">DONE</button></div>`;
       modal.querySelector('.confirm').addEventListener('click',()=>{dialog.close();loadSessions()});
     }catch(error){
