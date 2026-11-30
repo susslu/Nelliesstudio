@@ -40,7 +40,7 @@
     <div class="sub" id="adminSub">Live test data · Nellies Studio</div>
     <div class="top-actions">
       <a href="booking-test.html?v=4">CUSTOMER VIEW</a>
-      <button id="refresh">REFRESH</button>
+      <button id="refresh">REFRESH</button><button id="emailTest">TEST EMAIL</button>
       <button id="manageToggle">MANAGE CLASSES</button>
       <button id="manualToggle" aria-expanded="false">+ ADD BOOKING</button>
       <button id="customersToggle" aria-pressed="false">CUSTOMERS</button>
@@ -50,7 +50,7 @@
   </section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.min.js"></script>
-<script src="admin-test.js?v=13"></script>
+<script src="admin-test.js?v=21"></script>
 <script>
 (function(){
  const c=document.getElementById('customersToggle'),s=document.getElementById('statsToggle'),classes=document.getElementById('classes'),stats=document.getElementById('statsPanel');let view='bookings';
