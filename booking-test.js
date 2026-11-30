@@ -139,6 +139,19 @@ function openBooking(item,isWaitlist){
           p_utm_medium:campaignValue('utm_medium'),
           p_utm_campaign:campaignValue('utm_campaign')
         });
+      // Test-only event names: never count these as production conversions.
+      // Do not send names, contact details, ages, tokens or URLs to analytics.
+      try {
+        if(typeof window.gtag==='function' && localStorage.getItem('nellies_test_analytics_consent')==='yes'){
+          const allowed=['direct','facebook','instagram','google','google_maps','flyer','unknown'];
+          window.gtag('event',isWaitlist?'test_waitlist_joined':'test_booking_completed',{
+            booking_source:allowed.includes(bookingSource)?bookingSource:'unknown',
+            first_source:allowed.includes(firstSource)?firstSource:'unknown',
+            page_location:location.origin+location.pathname,
+            page_referrer:''
+          });
+        }
+      } catch {}
       const cancelUrl=result.cancellation_token
         ?`${location.origin}${location.pathname}?cancel=${encodeURIComponent(result.cancellation_token)}`:'';
       modal.innerHTML=`<div class="modal-logo"><img src="nellies-logo.png" alt="Nellies Studio" style="display:block;width:min(100%,330px);height:auto;margin:auto"><div class="tag">FIND YOUR RHYTHM</div></div>
