@@ -223,7 +223,7 @@ function renderStatistics(sessions,bookings){
  const key=b=>JSON.stringify([(String(b.email||'').trim().toLowerCase()||'phone:'+String(b.phone||'').replace(/\D/g,'')),String(b.dancer_name||'').trim().toLowerCase()]);
  const colors=['#7299df','#d87ca8','#e7b55e','#54b5a3','#8fbd70','#a28ad4','#dc896a','#92929b'];
  const sourceColor=k=>({facebook:'#7299df',instagram:'#d87ca8',google_maps:'#e7b55e',google:'#a28ad4',flyer_video:'#54b5a3',flyer:'#46a99b',direct:'#92929b',whatsapp:'#8fbd70',phone:'#dc896a',walk_in:'#b4a36e',recommendation:'#c98be1'}[k]||'#777');
- const labels={facebook:'Facebook',instagram:'Instagram',google_maps:'Google Maps',google:'Google Search',flyer_video:'Flyer video (estimated)',flyer:'Flyer',direct:'Direct / unknown',whatsapp:'WhatsApp',phone:'Phone',walk_in:'Walk-in',recommendation:'Recommendation',unknown:'Unknown'};
+ const labels={facebook:'Facebook',instagram:'Instagram',google_maps:'Google Maps',google:'Google Search',flyer_video:'QR code / flyer',flyer:'Flyer',direct:'Direct / unknown',whatsapp:'WhatsApp',phone:'Phone',walk_in:'Walk-in',recommendation:'Recommendation',unknown:'Unknown'};
  function draw(){
  const today=date(Date.now()), monday=add(today,-((today.getUTCDay()+6)%7));
  let lo='',hi='9999-12-31';
