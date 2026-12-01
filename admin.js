@@ -80,7 +80,6 @@ async function loadDashboard(){
   render(sessionsResult.data.filter(x=>x.starts_at>=now&&x.status==='scheduled'&&!/^TEST\s*[–-]/i.test(x.title)),bookingsResult.data,passesResult.data,passUsesResult.data,rosterResult.data);
   renderStatistics(sessionsResult.data,bookingsResult.data);
   renderCustomers(bookingsResult.data,passesResult.data,rosterResult.data);
-  renderCourseOverview(sessionsResult.data,bookingsResult.data,rosterResult.data);
 }
 
 function activityColor(item){const t=item.title.toLowerCase(),a=item.activity_type;if(a==='private')return '#d50000';if(a==='rental')return '#f4511e';if(a==='school')return '#0b8043';if(a==='other')return '#616161';if(/8.week/.test(t))return '#8e24aa';if(t.includes('adult'))return '#7986cb';if(t.includes('mini')||t.includes('play'))return '#e67c73';if(t.includes('teen'))return '#039be5';if(t.includes('poi'))return '#9e69af';if(t.includes('thai'))return '#0b8043';if(/7\s*[–-]\s*9/.test(t+' '+item.age_group))return '#f6bf26';if(/10\s*[–-]\s*12/.test(t+' '+item.age_group))return '#33b679';return '#616161';}
