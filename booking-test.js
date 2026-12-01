@@ -68,7 +68,17 @@ async function loadSessions(){
 
 function renderClasses(){
   document.querySelectorAll('.panel').forEach(p=>p.innerHTML='');
+  const seenCourses=new Set();
   sessions.forEach(item=>{
+    if(item.course_id){
+      if(seenCourses.has(item.course_id))return;
+      seenCourses.add(item.course_id);
+      const row=document.createElement('div');
+      row.className='class';
+      row.innerHTML='<div><div class="name">'+esc(item.title)+'</div><div class="detail">8-week course · Online enrollment not yet available</div></div>';
+      document.getElementById(dayKey(item.starts_at))?.appendChild(row);
+      return;
+    }
     const key=dayKey(item.starts_at);
     const panel=document.getElementById(key);
     if(!panel)return;
