@@ -107,7 +107,7 @@ function openBooking(items,isWaitlist){
   <div class="selected"><h2>${esc(item.title)}${item.age_group?` · ${esc(item.age_group)}`:''}</h2>
     ${isCourse?`<p style="line-height:1.5">One booking reserves the same place for all 8 weekly classes. You receive one confirmation email for the complete course.</p>`:classDescription(item)?`<p style="line-height:1.5">${esc(classDescription(item))}</p>`:""}<div class="facts"><div><div class="fact-label">${isCourse?'DATES':items.length>1?'SELECTED DATES':'DATE'}</div><div class="fact-value">${items.map(x=>esc(classDate(x.starts_at))).join('<br>')}${isCourse?`–${esc(classDate(lastCourseSession.starts_at))}`:''}</div></div>
     <div><div class="fact-label">TIME</div><div class="fact-value">${esc(classTime(item.starts_at,item.ends_at))}</div></div>
-    <div><div class="fact-label">PRICE</div><div class="fact-value">${esc(price(isCourse?item.course_total_price_thb:item.price_thb))}</div></div>
+    <div><div class="fact-label">${items.length>1?'TOTAL PRICE':'PRICE'}</div><div class="fact-value">${esc(price(isCourse?item.course_total_price_thb:Number(item.price_thb)*items.length))}</div></div>
     <div><div class="fact-label">LOCATION</div><div class="fact-value">${esc(item.location_name)}</div></div></div>
     <div class="selected-spots">${isWaitlist?'Class full · Join the waitlist':`${left} ${isCourse?'course ':''}spot${left===1?'':'s'} left`}</div>
   </div>
@@ -119,7 +119,7 @@ function openBooking(items,isWaitlist){
     <label>Phone / WhatsApp<input name="phone" type="tel" minlength="6" maxlength="40" required autocomplete="tel"></label>
     <label class="check"><input name="marketing" type="checkbox"><span>Yes, send me news about upcoming classes and events.</span></label>
     <p style="font-size:12px;line-height:1.5"><strong>${isCourse?'Course':'Class'} &amp; cancellation policy</strong><br>A minimum of 4 participants is required. If there are too few bookings, the ${isCourse?'course':'class'} will be cancelled no later than 3 hours before it starts and you will be notified by email. You can cancel ${isCourse?'the complete course':'your booking'} up to 4 hours before ${isCourse?'the first class':'class starts'}. Emergency cancellations may occur later.</p>
-    <div class="actions"><button class="cancel" type="button">CANCEL</button><button class="confirm" type="submit">${isWaitlist?'JOIN WAITLIST':isCourse?'CONFIRM COURSE':'CONFIRM BOOKING'}</button></div>
+    <div class="actions"><button class="cancel" type="button">CANCEL</button><button class="confirm" type="submit">${isWaitlist?'JOIN WAITLIST':isCourse?'CONFIRM COURSE':items.length>1?`CONFIRM ${items.length} BOOKINGS`:'CONFIRM BOOKING'}</button></div>
   </form>`;
   modal.querySelector('.cancel').addEventListener('click',()=>dialog.close());
   modal.querySelector('#bookingForm').addEventListener('submit',async event=>{
