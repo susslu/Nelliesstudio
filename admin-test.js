@@ -66,7 +66,7 @@ async function loadDashboard(){
   root.innerHTML='<div class="loading">Loading bookings…</div>';
   const now=new Date(Date.now()-24*60*60*1000).toISOString();
   const [sessionsResult,bookingsResult]=await Promise.all([
-    client.from('class_sessions').select('id,title,age_group,starts_at,ends_at,capacity,status,confirmed_to_run_at,online_bookable,activity_type,price_thb').order('starts_at'),
+    client.from('class_sessions').select('id,title,age_group,starts_at,ends_at,capacity,status,confirmed_to_run_at,online_bookable,activity_type,price_thb,course_id,course_week').order('starts_at'),
     client.from('bookings').select('id,session_id,dancer_name,dancer_age,guardian_name,email,phone,status,marketing_consent,booking_source,first_source,cancellation_token,created_at').order('created_at')
   ]);
   if(sessionsResult.error||bookingsResult.error){
@@ -77,6 +77,7 @@ async function loadDashboard(){
   render(sessionsResult.data.filter(x=>x.starts_at>=now),bookingsResult.data);
   renderStatistics(sessionsResult.data,bookingsResult.data);
   renderCustomers(bookingsResult.data);
+  renderCourseOverview(sessionsResult.data,bookingsResult.data);
 }
 
 function activityColor(item){const t=item.title.toLowerCase(),a=item.activity_type;if(a==='private')return '#d50000';if(a==='rental')return '#f4511e';if(a==='school')return '#0b8043';if(a==='other')return '#616161';if(/8.week/.test(t))return '#8e24aa';if(t.includes('adult'))return '#7986cb';if(t.includes('mini')||t.includes('play'))return '#e67c73';if(t.includes('teen'))return '#039be5';if(t.includes('poi'))return '#9e69af';if(t.includes('thai'))return '#0b8043';if(/7\s*[–-]\s*9/.test(t+' '+item.age_group))return '#f6bf26';if(/10\s*[–-]\s*12/.test(t+' '+item.age_group))return '#33b679';return '#616161';}
@@ -235,3 +236,20 @@ async function openManageClasses(){
 document.getElementById('manageToggle')?.addEventListener('click',openManageClasses);
 
  document.getElementById('emailTest')?.addEventListener('click',async()=>{const b=document.getElementById('emailTest');b.disabled=true;b.textContent='SENDING…';try{const {data,error}=await client.functions.invoke('studio-email-test',{body:{test:true}});if(error){let msg=error.message;try{const j=await error.context.json();msg=j.error+(j.code?' ('+j.code+')':'')}catch{}throw Error(msg)}if(!data?.sent)throw Error('Not sent');alert('Test email sent to nelliesstudiolanta@gmail.com')}catch(e){alert('Email test: '+e.message)}finally{b.disabled=false;b.textContent='TEST EMAIL'}});
+
+function renderCourseOverview(sessions,bookings){
+  let panel=document.getElementById('courseOverview');
+  if(!panel){panel=document.createElement('section');panel.id='courseOverview';document.getElementById('classes').before(panel);}
+  panel.replaceChildren();
+  const heading=document.createElement('h2');heading.textContent='8-week courses';panel.append(heading);
+  const groups=new Map();
+  for(const s of sessions){if(!s.course_id)continue;if(!groups.has(s.course_id))groups.set(s.course_id,[]);groups.get(s.course_id).push(s);}
+  if(!groups.size){const p=document.createElement('p');p.textContent='No linked courses yet.';panel.append(p);return;}
+  for(const list of groups.values()){
+    list.sort((a,b)=>a.course_week-b.course_week);
+    const section=document.createElement('section');
+    const title=document.createElement('h3');title.textContent=list[0].title+' · '+list.length+'/8 sessions';section.append(title);
+    for(const s of list){const p=document.createElement('p');const n=bookings.filter(b=>b.session_id===s.id&&['confirmed','attended','no_show'].includes(b.status)).length;p.textContent='Week '+s.course_week+' · '+formatDate(s.starts_at)+' · '+n+'/'+s.capacity+' · '+s.status;section.append(p);}
+    panel.append(section);
+  }
+}
