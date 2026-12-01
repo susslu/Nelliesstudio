@@ -6,8 +6,9 @@ const API_HEADERS={
   'Content-Type':'application/json'
 };
 let sessions=[];
-let selectedDateKey='';
 let selectedDayKey='tue';
+let selectedClassKey='';
+let selectedSessionIds=new Set();
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
 const bangkokParts=value=>new Intl.DateTimeFormat('en-GB',{
@@ -72,58 +73,29 @@ async function loadSessions(){
 
 function renderClasses(){
   const picker=document.getElementById('datePicker');
+  const classPicker=document.getElementById('classPicker');
   const panel=document.getElementById('dateClasses');
   picker.innerHTML='';
+  classPicker.innerHTML='';
   panel.innerHTML='';
   const availableItems=selectedDayKey==='sun'
     ?sessions.filter(item=>dayKey(item.starts_at)==='sat'&&isPoi(item)).map(item=>({item,displayDate:nextDay(item.starts_at)}))
     :sessions.filter(item=>dayKey(item.starts_at)===selectedDayKey).map(item=>({item,displayDate:item.starts_at}));
-  const dates=[...new Map(availableItems.map(({displayDate})=>[dateKey(displayDate),displayDate])).entries()];
-  if(!selectedDateKey||!dates.some(([key])=>key===selectedDateKey))selectedDateKey=dates[0]?.[0]||'';
-  dates.slice(0,12).forEach(([key,value])=>{
-    const p=bangkokParts(value),button=document.createElement('button');
-    button.className='date-choice';button.type='button';button.setAttribute('aria-selected',String(key===selectedDateKey));
-    button.innerHTML=`<span>${esc(p.weekday.toUpperCase())}</span><strong>${esc(p.day)}</strong><span>${esc(p.month.slice(0,3).toUpperCase())}</span>`;
-    button.addEventListener('click',()=>{selectedDateKey=key;renderClasses()});picker.appendChild(button);
-  });
-  if(!selectedDateKey){panel.innerHTML='<div class="note">No classes available yet.</div>';return}
-  document.getElementById('selectedDate').textContent=classDate(dates.find(([key])=>key===selectedDateKey)?.[1]);
-  const seenCourses=new Set();
-  availableItems.filter(({displayDate})=>dateKey(displayDate)===selectedDateKey).map(({item})=>item).forEach(item=>{
-    if(item.course_id){
-      if(seenCourses.has(item.course_id))return;
-      seenCourses.add(item.course_id);
-      const courseSessions=sessions.filter(s=>s.course_id===item.course_id).sort((a,b)=>a.course_week-b.course_week);
-      const left=Math.min(...courseSessions.map(s=>Number(s.spots_left)));
-      const last=courseSessions.at(-1);
-      const row=document.createElement('div');
-      row.className='class';
-      row.innerHTML=`<div>
-        <div class="time">${esc(classDate(item.starts_at))}–${esc(classDate(last.starts_at))} · ${esc(classTime(item.starts_at,item.ends_at))}</div>
-        <div class="name">${esc(item.title)}${item.age_group?` · ${esc(item.age_group)}`:''}</div>
-        <div class="detail">8-week course · ${esc(price(item.course_total_price_thb))}</div>
-        <div class="availability">${left===0?'Fully booked':`${left} course spot${left===1?'':'s'} left`}</div>
-      </div><button class="book" ${left===0?'disabled':''}>${left===0?'FULL':'BOOK COURSE'}</button>`;
-      if(left>0)row.querySelector('.book').addEventListener('click',()=>openBooking(item,false));
-      panel.appendChild(row);
-      return;
-    }
-    const left=Number(item.spots_left);
-    const row=document.createElement('div');
-    row.className='class';
-    row.innerHTML=`<div>
-      <div class="time">${esc(classDate(item.starts_at))} · ${esc(classTime(item.starts_at,item.ends_at))}</div>
-      <div class="name">${esc(item.title)}${item.age_group?` · ${esc(item.age_group)}`:''}</div>
-      <div class="detail">${esc(price(item.price_thb))}</div>
-      <div class="availability">${left===0?'Fully booked · Waitlist available':`${left} spot${left===1?'':'s'} left`}</div>
-    </div><button class="book">${left===0?'WAITLIST':'BOOK'}</button>`;
-    row.querySelector('.book').addEventListener('click',()=>openBooking(item,left===0));
-    panel.appendChild(row);
-  });
-  if(!panel.children.length)panel.innerHTML='<div class="note">No classes available on this date.</div>';
+  const classKey=item=>`${item.title}|${item.age_group||''}|${classTime(item.starts_at,item.ends_at)}`;
+  const choices=[...new Map(availableItems.map(({item})=>[classKey(item),item])).entries()];
+  if(!selectedClassKey||!choices.some(([key])=>key===selectedClassKey))selectedClassKey=choices[0]?.[0]||'';
+  choices.forEach(([key,item])=>{const button=document.createElement('button');button.className='class-choice';button.type='button';button.setAttribute('aria-selected',String(key===selectedClassKey));button.innerHTML=`${esc(item.title)}${item.age_group?` · ${esc(item.age_group)}`:''}<small>${esc(classTime(item.starts_at,item.ends_at))} · ${esc(price(item.price_thb))}</small>`;button.addEventListener('click',()=>{selectedClassKey=key;selectedSessionIds.clear();renderClasses()});classPicker.appendChild(button)});
+  const matching=availableItems.filter(({item})=>classKey(item)===selectedClassKey);
+  matching.forEach(({item,displayDate})=>{const p=bangkokParts(displayDate),left=Number(item.spots_left),button=document.createElement('button');button.className='date-choice';button.type='button';button.disabled=left===0;button.setAttribute('aria-pressed',String(selectedSessionIds.has(item.id)));button.innerHTML=`<span>${esc(p.weekday.toUpperCase())}</span><strong>${esc(p.day)}</strong><span>${esc(p.month.slice(0,3).toUpperCase())}</span><span>${left===0?'FULL':left+' LEFT'}</span>`;button.addEventListener('click',()=>{selectedSessionIds.has(item.id)?selectedSessionIds.delete(item.id):selectedSessionIds.add(item.id);renderClasses()});picker.appendChild(button)});
+  const selected=matching.map(({item})=>item).filter(item=>selectedSessionIds.has(item.id));
+  document.getElementById('selectedDate').textContent=selected.length?`${selected.length} date${selected.length===1?'':'s'} selected`:'No dates selected';
+  const bookButton=document.getElementById('bookSelected');bookButton.disabled=!selected.length;bookButton.textContent=selected.length?`BOOK ${selected.length} CLASS${selected.length===1?'':'ES'}`:'SELECT DATES';bookButton.onclick=()=>openBooking(selected,false);
+  if(!choices.length)panel.innerHTML='<div class="note">No classes available for this day.</div>';
 }
 
-function openBooking(item,isWaitlist){
+function openBooking(items,isWaitlist){
+  if(!Array.isArray(items))items=[items];
+  const item=items[0];
   const dialog=document.getElementById('bookingDialog');
   const modal=document.getElementById('modalContent');
   const isCourse=Boolean(item.course_id);
@@ -131,9 +103,9 @@ function openBooking(item,isWaitlist){
   const lastCourseSession=courseSessions.at(-1);
   const left=isCourse?Math.min(...courseSessions.map(s=>Number(s.spots_left))):Number(item.spots_left);
   modal.innerHTML=`<div class="modal-logo"><img src="nellies-logo.png" alt="Nellies Studio" style="display:block;width:min(100%,330px);height:auto;margin:auto"><div class="tag">FIND YOUR RHYTHM</div></div>
-  <div class="modal-title">${isWaitlist?'JOIN THE WAITLIST':isCourse?'BOOK THE 8-WEEK COURSE':'BOOK YOUR SPOT'}</div>
+  <div class="modal-title">${isWaitlist?'JOIN THE WAITLIST':isCourse?'BOOK THE 8-WEEK COURSE':items.length>1?`BOOK ${items.length} CLASSES`:'BOOK YOUR SPOT'}</div>
   <div class="selected"><h2>${esc(item.title)}${item.age_group?` · ${esc(item.age_group)}`:''}</h2>
-    ${isCourse?`<p style="line-height:1.5">One booking reserves the same place for all 8 weekly classes. You receive one confirmation email for the complete course.</p>`:classDescription(item)?`<p style="line-height:1.5">${esc(classDescription(item))}</p>`:""}<div class="facts"><div><div class="fact-label">${isCourse?'DATES':'DATE'}</div><div class="fact-value">${esc(classDate(item.starts_at))}${isCourse?`–${esc(classDate(lastCourseSession.starts_at))}`:''}</div></div>
+    ${isCourse?`<p style="line-height:1.5">One booking reserves the same place for all 8 weekly classes. You receive one confirmation email for the complete course.</p>`:classDescription(item)?`<p style="line-height:1.5">${esc(classDescription(item))}</p>`:""}<div class="facts"><div><div class="fact-label">${isCourse?'DATES':items.length>1?'SELECTED DATES':'DATE'}</div><div class="fact-value">${items.map(x=>esc(classDate(x.starts_at))).join('<br>')}${isCourse?`–${esc(classDate(lastCourseSession.starts_at))}`:''}</div></div>
     <div><div class="fact-label">TIME</div><div class="fact-value">${esc(classTime(item.starts_at,item.ends_at))}</div></div>
     <div><div class="fact-label">PRICE</div><div class="fact-value">${esc(price(isCourse?item.course_total_price_thb:item.price_thb))}</div></div>
     <div><div class="fact-label">LOCATION</div><div class="fact-value">${esc(item.location_name)}</div></div></div>
@@ -167,7 +139,7 @@ function openBooking(item,isWaitlist){
       p_marketing_consent:form.get('marketing')==='on'
     };
     try{
-      const result=isCourse
+      const results=isCourse
         ?await rpc('create_course_booking_v1',{
           ...common,p_course_id:item.course_id,p_landing_path:landingPath,
           p_utm_source:campaignValue('utm_source'),p_utm_medium:campaignValue('utm_medium'),
@@ -175,13 +147,11 @@ function openBooking(item,isWaitlist){
         })
         :isWaitlist
         ?await rpc('join_waitlist_v2',{...common,p_session_id:item.id})
-        :await rpc('create_booking_v2',{
-          ...common,p_session_id:item.id,
-          p_landing_path:landingPath,
-          p_utm_source:campaignValue('utm_source'),
-          p_utm_medium:campaignValue('utm_medium'),
-          p_utm_campaign:campaignValue('utm_campaign')
-        });
+        :await Promise.all(items.map(x=>rpc('create_booking_v2',{
+          ...common,p_session_id:x.id,p_landing_path:landingPath,
+          p_utm_source:campaignValue('utm_source'),p_utm_medium:campaignValue('utm_medium'),p_utm_campaign:campaignValue('utm_campaign')
+        })));
+      const result=Array.isArray(results)?results[0]:results;
       // Test-only event names: never count these as production conversions.
       // Do not send names, contact details, ages, tokens or URLs to analytics.
       try {
@@ -201,7 +171,7 @@ function openBooking(item,isWaitlist){
       <div class="success"><div class="success-mark">✓</div>
       <h2>${isWaitlist?'You are on the waitlist':isCourse?'Your course is booked':'Thank you for your booking'}</h2>
       <p><strong>${esc(form.get('dancer'))}</strong> is welcome to Nellies Studio.<br>
-      ${esc(item.title)}<br>${esc(classDate(item.starts_at))}${isCourse?`–${esc(classDate(lastCourseSession.starts_at))}`:''} · ${esc(classTime(item.starts_at,item.ends_at))}<br><br>
+      ${esc(item.title)}<br>${items.map(x=>esc(classDate(x.starts_at))).join('<br>')}${isCourse?`–${esc(classDate(lastCourseSession.starts_at))}`:''}<br>${esc(classTime(item.starts_at,item.ends_at))}<br><br>
       Bring sneakers and water.<br>See you on the dance floor!</p>
       <p style="font-size:12px;line-height:1.5">${isCourse?'All 8 classes are reserved and one combined confirmation email is queued. ':''}A minimum of 4 participants is required. If there are too few bookings, the ${isCourse?'course':'class'} will be cancelled no later than 3 hours before it starts and you will be notified by email. You can cancel ${isCourse?'the complete course':'your booking'} up to 4 hours before ${isCourse?'the first class':'class starts'}. Emergency cancellations may occur later.</p>
       ${cancelUrl?`<p><a href="${esc(cancelUrl)}" style="color:#fff">Cancel ${isCourse?'the complete course':'this booking'}</a></p>`:''}
@@ -239,7 +209,7 @@ async function handleCancellation(){
 }
 
 document.querySelectorAll('.tab').forEach(tab=>tab.addEventListener('click',()=>{
-  selectedDayKey=tab.dataset.day;selectedDateKey='';
+  selectedDayKey=tab.dataset.day;selectedClassKey='';selectedSessionIds.clear();
   document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',String(t===tab)));
   renderClasses();
 }));
