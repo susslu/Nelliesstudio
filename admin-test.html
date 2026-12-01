@@ -21,7 +21,9 @@
     .loading{color:#aaa;padding:20px 0}.error{color:#efb6b6;font-size:13px;line-height:1.5}
     @media(max-width:420px){.person{grid-template-columns:1fr}.person>button{justify-self:start}.logout{margin-left:0!important}}
   .time,.name{display:block}#customerPanel .person{display:block;overflow-wrap:anywhere}#customerPanel select,#customerPanel button{background:#090909;color:#fff;border:1px solid #555;border-radius:4px;padding:10px;margin:6px 0}#customersToggle[aria-pressed="true"]{border-color:#e8cf96;color:#e8cf96}
-  #statsPanel select{background:#111;color:white;padding:10px;border:1px solid #555;border-radius:5px}.statgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:15px 0}.statcard{border:1px solid #444;border-radius:8px;padding:14px;margin-bottom:12px}.statgrid .statcard{margin:0}.statgrid strong{display:block;font-size:28px;margin-top:8px}.statcard small{color:#aaa}.statcard h3{margin:0 0 12px}.statline{display:flex;justify-content:space-between;gap:10px;font-size:13px;margin:10px 0}.statline i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px}.statbar{height:8px;background:#333;border-radius:8px;overflow:hidden}.statbar div{height:100%;background:#85a9df;border-radius:8px}</style>
+  #statsPanel select{background:#111;color:white;padding:10px;border:1px solid #555;border-radius:5px}.statgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:15px 0}.statcard{border:1px solid #444;border-radius:8px;padding:14px;margin-bottom:12px}.statgrid .statcard{margin:0}.statgrid strong{display:block;font-size:28px;margin-top:8px}.statcard small{color:#aaa}.statcard h3{margin:0 0 12px}.statline{display:flex;justify-content:space-between;gap:10px;font-size:13px;margin:10px 0}.statline i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px}.statbar{height:8px;background:#333;border-radius:8px;overflow:hidden}.statbar div{height:100%;background:#85a9df;border-radius:8px}
+  .pass-card{position:relative;max-width:390px;margin:14px 0 10px;padding:18px;border:1px solid #777;border-radius:14px;background:linear-gradient(145deg,#191919,#050505);box-shadow:0 8px 24px #0008;overflow:hidden}.pass-card:after{content:"";position:absolute;width:150px;height:150px;border:1px solid #ffffff18;border-radius:50%;right:-70px;top:-80px}.pass-brand{font-size:11px;letter-spacing:2.5px;color:#bbb}.pass-title{font-size:22px;font-weight:900;letter-spacing:.6px;margin:5px 0 2px}.pass-name{font-size:14px;color:#ddd;margin-bottom:14px}.pass-clips{display:grid;grid-template-columns:repeat(5,36px);gap:10px;margin:12px 0}.pass-clip{width:36px;height:36px;border:2px solid #eee;border-radius:50%;display:grid;place-items:center;font-size:17px;font-weight:900}.pass-clip.used{border-color:#555;color:#777;background:#222}.pass-clip.left{background:#fff;color:#090909}.pass-balance{display:flex;align-items:end;justify-content:space-between;gap:12px;margin-top:13px}.pass-balance strong{font-size:30px;line-height:1}.pass-balance span{font-size:11px;color:#aaa;text-align:right;line-height:1.5}@media(max-width:420px){.pass-card{padding:15px}.pass-clips{grid-template-columns:repeat(5,32px);gap:8px}.pass-clip{width:32px;height:32px}}
+  </style>
 </head>
 <body>
 <main>
@@ -50,7 +52,7 @@
   </section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.min.js"></script>
-<script src="admin-test.js?v=32"></script>
+<script src="admin-test.js?v=33"></script>
 <script>
 (function(){
  const c=document.getElementById('customersToggle'),s=document.getElementById('statsToggle'),classes=document.getElementById('classes'),stats=document.getElementById('statsPanel');let view='bookings';
