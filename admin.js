@@ -65,22 +65,23 @@ async function loadDashboard(){
   const root=document.getElementById('classes');
   root.innerHTML='<div class="loading">Loading bookings…</div>';
   const now=new Date().toISOString();
-  const [sessionsResult,bookingsResult,passesResult,passUsesResult,rosterResult,archivesResult]=await Promise.all([
+  const [sessionsResult,bookingsResult,passesResult,passUsesResult,rosterResult,archivesResult,contactsResult]=await Promise.all([
     client.from('class_sessions').select('id,title,age_group,starts_at,ends_at,capacity,status,confirmed_to_run_at,online_bookable,activity_type,price_thb,course_id,course_week').order('starts_at'),
     client.from('bookings').select('id,session_id,dancer_name,dancer_age,guardian_name,email,phone,status,marketing_consent,booking_source,first_source,cancellation_token,created_at').order('created_at'),
     client.from('studio_pass_cards').select('id,dancer_name,guardian_name,email,phone,total_clips,remaining_clips,price_per_class_thb,status,created_at').order('created_at'),
     client.from('studio_pass_uses').select('id,pass_card_id,booking_id,used_at,reversed_at').order('used_at'),
     client.from('course_roster').select('id,course_id,dancer_name,dancer_age,guardian_name,email,phone,status,created_at').order('created_at'),
-    client.from('customer_archives').select('id,dancer_name,email,phone,archived_at').order('archived_at')
+    client.from('customer_archives').select('id,dancer_name,email,phone,archived_at').order('archived_at'),
+    client.from('calendly_contact_archive').select('name,email,phone,first_event_at,last_event_at,last_event_name,event_count,active_invites,cancelled_invites,utm_source,utm_medium,marketing_consent').order('name')
   ]);
-  if(sessionsResult.error||bookingsResult.error||passesResult.error||passUsesResult.error||rosterResult.error||archivesResult.error){
-    root.innerHTML=`<div class="error">${esc(sessionsResult.error?.message||bookingsResult.error?.message||passesResult.error?.message||passUsesResult.error?.message||rosterResult.error?.message||archivesResult.error?.message||'Could not load bookings.')}</div>`;
+  if(sessionsResult.error||bookingsResult.error||passesResult.error||passUsesResult.error||rosterResult.error||archivesResult.error||contactsResult.error){
+    root.innerHTML=`<div class="error">${esc(sessionsResult.error?.message||bookingsResult.error?.message||passesResult.error?.message||passUsesResult.error?.message||rosterResult.error?.message||archivesResult.error?.message||contactsResult.error?.message||'Could not load bookings.')}</div>`;
     return;
   }
   renderManual(sessionsResult.data,bookingsResult.data);
   render(sessionsResult.data.filter(x=>x.starts_at>=now&&x.status==='scheduled'&&!/^TEST\s*[–-]/i.test(x.title)),bookingsResult.data,passesResult.data,passUsesResult.data,rosterResult.data);
   renderStatistics(sessionsResult.data,bookingsResult.data);
-  renderCustomers(bookingsResult.data,passesResult.data,rosterResult.data,archivesResult.data);
+  renderCustomers(bookingsResult.data,passesResult.data,rosterResult.data,archivesResult.data,contactsResult.data);
 }
 
 function activityColor(item){const t=item.title.toLowerCase(),a=item.activity_type;if(a==='private')return '#d50000';if(a==='rental')return '#f4511e';if(a==='school')return '#0b8043';if(a==='other')return '#616161';if(/8.week/.test(t))return '#8e24aa';if(t.includes('adult'))return '#7986cb';if(t.includes('mini')||t.includes('play'))return '#e67c73';if(t.includes('teen'))return '#039be5';if(t.includes('poi'))return '#9e69af';if(t.includes('thai'))return '#0b8043';if(/7\s*[–-]\s*9/.test(t+' '+item.age_group))return '#f6bf26';if(/10\s*[–-]\s*12/.test(t+' '+item.age_group))return '#33b679';return '#616161';}
@@ -157,7 +158,7 @@ client.auth.onAuthStateChange((event,session)=>{
 });
 start();
 
-function renderCustomers(bookings,passCards,roster,archives){
+function renderCustomers(bookings,passCards,roster,archives,calendlyContacts){
   let panel=document.getElementById('customerPanel');
   if(!panel){panel=document.createElement('section');panel.id='customerPanel';document.getElementById('classes').after(panel);}
   const groups=new Map();
@@ -180,7 +181,7 @@ function renderCustomers(bookings,passCards,roster,archives){
   }
   const sameIdentity=(a,b)=>String(a.dancer||a.dancer_name||'').trim().toLowerCase()===String(b.dancer||b.dancer_name||'').trim().toLowerCase()&&((a.email&&b.email&&String(a.email).trim().toLowerCase()===String(b.email).trim().toLowerCase())||(a.phone&&b.phone&&whatsapp(a.phone)===whatsapp(b.phone))||(!a.email&&!a.phone&&!b.email&&!b.phone));
   for(const c of customers)c.archived=archives.some(a=>sameIdentity(c,a));
-  panel.innerHTML='<h2>Customers</h2><p>Same dancer and matching email or phone are automatically combined.</p><label>Source <select id="customerSource"><option value="">All sources</option></select></label> <button type="button" id="showArchived">SHOW ARCHIVED</button> <button type="button" id="exportCustomers">EXPORT CSV</button><div id="customerRows"></div>';
+  panel.innerHTML='<h2>Customers</h2><p>Same dancer and matching email or phone are automatically combined.</p><label>Source <select id="customerSource"><option value="">All sources</option></select></label> <button type="button" id="showArchived">SHOW ARCHIVED</button> <button type="button" id="exportCustomers">EXPORT CUSTOMERS</button> <button type="button" id="exportCalendlyContacts">EXPORT '+calendlyContacts.length+' CALENDLY CONTACTS</button><div id="customerRows"></div>';
   const select=panel.querySelector('select');
   for(const source of [...new Set(customers.map(c=>c.source))].sort()){const o=document.createElement('option');o.value=source;o.textContent=source;select.append(o);}
   let showArchived=false;
@@ -199,6 +200,12 @@ function renderCustomers(bookings,passCards,roster,archives){
     const rows=[['Dancer name','Age','Parent / contact','Email','Phone','First source','Latest booking source','Confirmed bookings','Latest marketing consent','Pass clips left','Pass total clips'],...filtered().map(c=>[c.dancer,c.age,c.name,c.email,c.phone,c.first,c.source,c.count,c.consent?'Yes':'No',c.pass?.remaining_clips??'',c.pass?.total_clips??''])];
     const blob=new Blob(['\uFEFF'+rows.map(row=>row.map(quote).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});
     const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='nellies-studio-customers.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  });
+  panel.querySelector('#exportCalendlyContacts').addEventListener('click',()=>{
+    const quote=v=>{let t=String(v??'');if(/^[\s]*[=+@-]/.test(t)||/^[\t\r\n]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"';};
+    const rows=[['Name','Email','Phone','First event','Last event','Last event name','Event count','Active invitations','Cancelled invitations','UTM source','UTM medium','Marketing consent'],...calendlyContacts.map(c=>[c.name,c.email,c.phone,c.first_event_at,c.last_event_at,c.last_event_name,c.event_count,c.active_invites,c.cancelled_invites,c.utm_source,c.utm_medium,'No'])];
+    const blob=new Blob(['\uFEFF'+rows.map(row=>row.map(quote).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});
+    const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='nellies-studio-calendly-contacts.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   });
 }
 
