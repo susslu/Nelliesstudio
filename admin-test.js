@@ -66,7 +66,7 @@ async function loadDashboard(){
   root.innerHTML='<div class="loading">Loading bookings…</div>';
   const now=new Date(Date.now()-24*60*60*1000).toISOString();
   const [sessionsResult,bookingsResult]=await Promise.all([
-    client.from('class_sessions').select('id,title,age_group,starts_at,ends_at,capacity,status,confirmed_to_run_at,online_bookable,activity_type,price_thb').order('starts_at'),
+    client.from('class_sessions').select('id,title,age_group,starts_at,ends_at,capacity,status,confirmed_to_run_at,online_bookable,activity_type,price_thb,course_id,course_week').order('starts_at'),
     client.from('bookings').select('id,session_id,dancer_name,dancer_age,guardian_name,email,phone,status,marketing_consent,booking_source,first_source,cancellation_token,created_at').order('created_at')
   ]);
   if(sessionsResult.error||bookingsResult.error){
@@ -77,6 +77,7 @@ async function loadDashboard(){
   render(sessionsResult.data.filter(x=>x.starts_at>=now),bookingsResult.data);
   renderStatistics(sessionsResult.data,bookingsResult.data);
   renderCustomers(bookingsResult.data);
+  renderCourseOverview(sessionsResult.data,bookingsResult.data);
 }
 
 function activityColor(item){const t=item.title.toLowerCase(),a=item.activity_type;if(a==='private')return '#d50000';if(a==='rental')return '#f4511e';if(a==='school')return '#0b8043';if(a==='other')return '#616161';if(/8.week/.test(t))return '#8e24aa';if(t.includes('adult'))return '#7986cb';if(t.includes('mini')||t.includes('play'))return '#e67c73';if(t.includes('teen'))return '#039be5';if(t.includes('poi'))return '#9e69af';if(t.includes('thai'))return '#0b8043';if(/7\s*[–-]\s*9/.test(t+' '+item.age_group))return '#f6bf26';if(/10\s*[–-]\s*12/.test(t+' '+item.age_group))return '#33b679';return '#616161';}
@@ -226,12 +227,52 @@ async function openManageClasses(){
  panel.textContent='Loading class templates…';
  const {data:templates,error}=await client.from('class_templates').select('id,name,age_group,duration_minutes,default_capacity,default_price_thb,active').order('name');
  if(error){panel.textContent=error.message;return}
- panel.innerHTML=`<h3>Manage Classes</h3><form style="display:grid;gap:10px"><label>Activity type<select name="activity"><option value="regular">Regular dance class</option><option value="extra">Extra class</option><option value="private">Private lesson</option><option value="rental">Studio rental</option><option value="school">School activity</option><option value="other">Other / Block time</option></select></label><label id="customTitle" hidden>Activity name<input name="customTitle" maxlength="100" disabled></label><label><input type="checkbox" name="online" checked> Available for online booking</label><label id="templateLabel">Class template<select name="template" required>${templates.filter(t=>t.active&&!t.name.startsWith('Poi')).map(t=>`<option value="${esc(t.id)}">${esc(t.name)} · ${esc(t.age_group)}</option>`).join('')}</select></label><label>Date<input name="date" type="date" required></label><label>Start time (Thailand)<input name="time" type="time" required></label><label>Duration (minutes)<input name="duration" type="number" min="15" max="240" required></label><label>Price (THB)<input name="price" type="number" min="0" required></label><label>Maximum participants<input name="capacity" type="number" min="4" max="50" required></label><label>Repeat<select name="repeat"><option value="once">One-time only</option><option value="weekly">Weekly</option></select></label><label id="repeatWeeks" hidden>Number of classes (including first)<input name="weeks" type="number" min="2" max="16" value="2" disabled></label><button class="primary">SAVE CLASS</button><div role="status"></div></form>`;
+ panel.innerHTML=`<h3>Manage Classes</h3><form style="display:grid;gap:10px"><label>Activity type<select name="activity"><option value="regular">Regular dance class</option><option value="extra">Extra class</option><option value="private">Private lesson</option><option value="rental">Studio rental</option><option value="school">School activity</option><option value="other">Other / Block time</option></select></label><label id="customTitle" hidden>Activity name<input name="customTitle" maxlength="100" disabled></label><label><input type="checkbox" name="online" checked> Available for online booking</label><label id="templateLabel">Class template<select name="template" required>${templates.filter(t=>t.active&&!t.name.startsWith('Poi')).map(t=>`<option value="${esc(t.id)}">${esc(t.name)} · ${esc(t.age_group)}</option>`).join('')}</select></label><label>Date<input name="date" type="date" required></label><label>Start time (Thailand)<input name="time" type="time" required></label><label>Duration (minutes)<input name="duration" type="number" min="15" max="240" required></label><label id="priceLabel"><span>Price (THB)</span><input name="price" type="number" min="0" required></label><label>Maximum participants<input name="capacity" type="number" min="4" max="50" required></label><label>Repeat<select name="repeat"><option value="once">One-time only</option><option value="weekly">Weekly</option><option value="course">8-week course</option></select></label><label id="repeatWeeks" hidden>Number of classes (including first)<input name="weeks" type="number" min="2" max="16" value="2" disabled></label><button class="primary">SAVE CLASS</button><div role="status"></div></form>`;
  const f=panel.querySelector('form'),e=f.elements;for(const x of panel.querySelectorAll('input,select'))x.style.cssText='display:block;width:100%;background:#111;color:white;border:1px solid #555;border-radius:5px;padding:10px;margin-top:5px';
  function defaults(){const t=templates.find(t=>t.id===e.template.value);if(t){e.duration.value=t.duration_minutes;e.price.value=t.default_price_thb;e.capacity.value=t.default_capacity}}
- e.template.onchange=defaults;defaults();e.activity.onchange=()=>{const custom=!["regular","extra"].includes(e.activity.value);panel.querySelector("#customTitle").hidden=!custom;e.customTitle.disabled=!custom;e.customTitle.required=custom;panel.querySelector("#templateLabel").hidden=custom;e.template.disabled=custom;e.online.checked=!custom;if(custom){e.duration.value=60;e.price.value=0;e.capacity.value=8;e.customTitle.value=e.activity.options[e.activity.selectedIndex].text;}else defaults();};e.repeat.onchange=()=>{const weekly=e.repeat.value==="weekly";panel.querySelector("#repeatWeeks").hidden=!weekly;e.weeks.disabled=!weekly;e.weeks.required=weekly;};
- f.onsubmit=async ev=>{ev.preventDefault();const status=f.querySelector('[role=status]'),button=f.querySelector('button'),t=templates.find(t=>t.id===e.template.value);const custom=!["regular","extra"].includes(e.activity.value);if(!custom&&!t)return;if(custom&&!e.customTitle.value.trim())return;const start=new Date(e.date.value+'T'+e.time.value+':00+07:00');if(!Number.isFinite(+start)||+start<=Date.now()){status.textContent='Choose a future date and time.';return}const rows=Array.from({length:e.repeat.value==="weekly"?Number(e.weeks.value):1},(_,i)=>{const ms=+start+i*604800000;return {calendar_test_enabled:true,activity_type:e.activity.value,online_bookable:e.online.checked,template_id:custom?null:t.id,title:custom?e.customTitle.value.trim():t.name,age_group:custom?null:t.age_group,starts_at:new Date(ms).toISOString(),ends_at:new Date(ms+Number(e.duration.value)*60000).toISOString(),capacity:Number(e.capacity.value),price_thb:Number(e.price.value),status:'scheduled'}});button.disabled=true;try{const existing=await client.from('class_sessions').select('starts_at,ends_at,status').lt('starts_at',rows.at(-1).ends_at).gt('ends_at',rows[0].starts_at);if(existing.error)throw existing.error;if(rows.some(r=>existing.data.some(x=>x.status==='scheduled'&&+new Date(x.starts_at)<+new Date(r.ends_at)&&+new Date(x.ends_at)>+new Date(r.starts_at))))throw new Error('A class already overlaps one of these times.');const result=await client.from('class_sessions').insert(rows);if(result.error)throw result.error;status.textContent=rows.length+' class(es) saved.';await loadDashboard()}catch(err){status.textContent=err.message}finally{button.disabled=false}};
+ e.template.onchange=()=>{defaults();if(e.repeat.value==='course')e.price.value=2900};defaults();
+ e.activity.onchange=()=>{const custom=!["regular","extra"].includes(e.activity.value);panel.querySelector("#customTitle").hidden=!custom;e.customTitle.disabled=!custom;e.customTitle.required=custom;panel.querySelector("#templateLabel").hidden=custom;e.template.disabled=custom;e.online.checked=!custom;if(custom){e.duration.value=60;e.price.value=0;e.capacity.value=8;e.customTitle.value=e.activity.options[e.activity.selectedIndex].text;}else defaults();};
+ e.repeat.onchange=()=>{const weekly=e.repeat.value==="weekly",course=e.repeat.value==="course";e.weeks.value=course?8:2;panel.querySelector("#repeatWeeks").hidden=!weekly;e.weeks.disabled=!weekly;e.weeks.required=weekly;panel.querySelector('#priceLabel span').textContent=course?'Total course price (THB)':'Price (THB)';if(course){e.activity.value='regular';e.activity.onchange();e.online.checked=true;e.price.value=2900}else defaults();};
+ f.onsubmit=async ev=>{
+   ev.preventDefault();
+   const status=f.querySelector('[role=status]'),button=f.querySelector('button'),t=templates.find(t=>t.id===e.template.value),custom=!["regular","extra"].includes(e.activity.value);
+   if(!custom&&!t)return;if(custom&&!e.customTitle.value.trim())return;
+   const start=new Date(e.date.value+'T'+e.time.value+':00+07:00');
+   if(!Number.isFinite(+start)||+start<=Date.now()){status.textContent='Choose a future date and time.';return}
+   button.disabled=true;
+   try{
+     if(e.repeat.value==='course'){
+       const {error}=await client.rpc('admin_create_course_v1',{p_template_id:t.id,p_start:start.toISOString(),p_duration_minutes:Number(e.duration.value),p_capacity:Number(e.capacity.value),p_total_price_thb:Number(e.price.value)});
+       if(error)throw error;
+       status.textContent='8-week course saved with all 8 classes.';
+       await loadDashboard();return;
+     }
+     const rows=Array.from({length:e.repeat.value==="weekly"?Number(e.weeks.value):1},(_,i)=>{const ms=+start+i*604800000;return {calendar_test_enabled:true,activity_type:e.activity.value,online_bookable:e.online.checked,template_id:custom?null:t.id,title:custom?e.customTitle.value.trim():t.name,age_group:custom?null:t.age_group,starts_at:new Date(ms).toISOString(),ends_at:new Date(ms+Number(e.duration.value)*60000).toISOString(),capacity:Number(e.capacity.value),price_thb:Number(e.price.value),status:'scheduled'}});
+     const existing=await client.from('class_sessions').select('starts_at,ends_at,status').lt('starts_at',rows.at(-1).ends_at).gt('ends_at',rows[0].starts_at);
+     if(existing.error)throw existing.error;
+     if(rows.some(r=>existing.data.some(x=>x.status==='scheduled'&&+new Date(x.starts_at)<+new Date(r.ends_at)&&+new Date(x.ends_at)>+new Date(r.starts_at))))throw new Error('A class already overlaps one of these times.');
+     const result=await client.from('class_sessions').insert(rows);if(result.error)throw result.error;
+     status.textContent=rows.length+' class(es) saved.';await loadDashboard();
+   }catch(err){status.textContent=err.message}finally{button.disabled=false}
+ };
 }
 document.getElementById('manageToggle')?.addEventListener('click',openManageClasses);
 
  document.getElementById('emailTest')?.addEventListener('click',async()=>{const b=document.getElementById('emailTest');b.disabled=true;b.textContent='SENDING…';try{const {data,error}=await client.functions.invoke('studio-email-test',{body:{test:true}});if(error){let msg=error.message;try{const j=await error.context.json();msg=j.error+(j.code?' ('+j.code+')':'')}catch{}throw Error(msg)}if(!data?.sent)throw Error('Not sent');alert('Test email sent to nelliesstudiolanta@gmail.com')}catch(e){alert('Email test: '+e.message)}finally{b.disabled=false;b.textContent='TEST EMAIL'}});
+
+function renderCourseOverview(sessions,bookings){
+  let panel=document.getElementById('courseOverview');
+  if(!panel){panel=document.createElement('section');panel.id='courseOverview';document.getElementById('classes').before(panel);}
+  panel.replaceChildren();
+  const heading=document.createElement('h2');heading.textContent='8-week courses';panel.append(heading);
+  const groups=new Map();
+  for(const s of sessions){if(!s.course_id)continue;if(!groups.has(s.course_id))groups.set(s.course_id,[]);groups.get(s.course_id).push(s);}
+  if(!groups.size){const p=document.createElement('p');p.textContent='No linked courses yet.';panel.append(p);return;}
+  for(const list of groups.values()){
+    list.sort((a,b)=>a.course_week-b.course_week);
+    const section=document.createElement('section');
+    const title=document.createElement('h3');title.textContent=list[0].title+' · '+list.length+'/8 sessions';section.append(title);
+    for(const s of list){const p=document.createElement('p');const n=bookings.filter(b=>b.session_id===s.id&&['confirmed','attended','no_show'].includes(b.status)).length;p.textContent='Week '+s.course_week+' · '+formatDate(s.starts_at)+' · '+n+'/'+s.capacity+' · '+s.status;section.append(p);}
+    panel.append(section);
+  }
+}

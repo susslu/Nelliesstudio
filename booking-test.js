@@ -58,7 +58,7 @@ async function rpc(name,body={}){
 async function loadSessions(){
   document.querySelectorAll('.panel').forEach(p=>p.innerHTML='<div class="note">Loading classes…</div>');
   try{
-    sessions=await rpc('list_bookable_sessions');
+    sessions=await rpc('list_bookable_sessions_v2');
     renderClasses();
   }catch(error){
     document.querySelectorAll('.panel').forEach(p=>p.innerHTML='');
@@ -68,7 +68,26 @@ async function loadSessions(){
 
 function renderClasses(){
   document.querySelectorAll('.panel').forEach(p=>p.innerHTML='');
+  const seenCourses=new Set();
   sessions.forEach(item=>{
+    if(item.course_id){
+      if(seenCourses.has(item.course_id))return;
+      seenCourses.add(item.course_id);
+      const courseSessions=sessions.filter(s=>s.course_id===item.course_id).sort((a,b)=>a.course_week-b.course_week);
+      const left=Math.min(...courseSessions.map(s=>Number(s.spots_left)));
+      const last=courseSessions.at(-1);
+      const row=document.createElement('div');
+      row.className='class';
+      row.innerHTML=`<div>
+        <div class="time">${esc(classDate(item.starts_at))}–${esc(classDate(last.starts_at))} · ${esc(classTime(item.starts_at,item.ends_at))}</div>
+        <div class="name">${esc(item.title)}${item.age_group?` · ${esc(item.age_group)}`:''}</div>
+        <div class="detail">8-week course · ${esc(price(item.course_total_price_thb))}</div>
+        <div class="availability">${left===0?'Fully booked':`${left} course spot${left===1?'':'s'} left`}</div>
+      </div><button class="book" ${left===0?'disabled':''}>${left===0?'FULL':'BOOK COURSE'}</button>`;
+      if(left>0)row.querySelector('.book').addEventListener('click',()=>openBooking(item,false));
+      document.getElementById(dayKey(item.starts_at))?.appendChild(row);
+      return;
+    }
     const key=dayKey(item.starts_at);
     const panel=document.getElementById(key);
     if(!panel)return;
@@ -92,15 +111,18 @@ function renderClasses(){
 function openBooking(item,isWaitlist){
   const dialog=document.getElementById('bookingDialog');
   const modal=document.getElementById('modalContent');
-  const left=Number(item.spots_left);
+  const isCourse=Boolean(item.course_id);
+  const courseSessions=isCourse?sessions.filter(s=>s.course_id===item.course_id).sort((a,b)=>a.course_week-b.course_week):[];
+  const lastCourseSession=courseSessions.at(-1);
+  const left=isCourse?Math.min(...courseSessions.map(s=>Number(s.spots_left))):Number(item.spots_left);
   modal.innerHTML=`<div class="modal-logo"><img src="nellies-logo.png" alt="Nellies Studio" style="display:block;width:min(100%,330px);height:auto;margin:auto"><div class="tag">FIND YOUR RHYTHM</div></div>
-  <div class="modal-title">${isWaitlist?'JOIN THE WAITLIST':'BOOK YOUR SPOT'}</div>
+  <div class="modal-title">${isWaitlist?'JOIN THE WAITLIST':isCourse?'BOOK THE 8-WEEK COURSE':'BOOK YOUR SPOT'}</div>
   <div class="selected"><h2>${esc(item.title)}${item.age_group?` · ${esc(item.age_group)}`:''}</h2>
-    ${classDescription(item)?`<p style="line-height:1.5">${esc(classDescription(item))}</p>`:""}<div class="facts"><div><div class="fact-label">DATE</div><div class="fact-value">${esc(classDate(item.starts_at))}</div></div>
+    ${isCourse?`<p style="line-height:1.5">One booking reserves the same place for all 8 weekly classes. You receive one confirmation email for the complete course.</p>`:classDescription(item)?`<p style="line-height:1.5">${esc(classDescription(item))}</p>`:""}<div class="facts"><div><div class="fact-label">${isCourse?'DATES':'DATE'}</div><div class="fact-value">${esc(classDate(item.starts_at))}${isCourse?`–${esc(classDate(lastCourseSession.starts_at))}`:''}</div></div>
     <div><div class="fact-label">TIME</div><div class="fact-value">${esc(classTime(item.starts_at,item.ends_at))}</div></div>
-    <div><div class="fact-label">PRICE</div><div class="fact-value">${esc(price(item.price_thb))}</div></div>
+    <div><div class="fact-label">PRICE</div><div class="fact-value">${esc(price(isCourse?item.course_total_price_thb:item.price_thb))}</div></div>
     <div><div class="fact-label">LOCATION</div><div class="fact-value">${esc(item.location_name)}</div></div></div>
-    <div class="selected-spots">${isWaitlist?'Class full · Join the waitlist':`${left} spot${left===1?'':'s'} left`}</div>
+    <div class="selected-spots">${isWaitlist?'Class full · Join the waitlist':`${left} ${isCourse?'course ':''}spot${left===1?'':'s'} left`}</div>
   </div>
   <form id="bookingForm">
     <label>Parent / guardian name<input name="parent" minlength="2" maxlength="100" required autocomplete="name"></label>
@@ -109,8 +131,8 @@ function openBooking(item,isWaitlist){
     <label>Email address<input name="email" type="email" maxlength="254" required autocomplete="email"></label>
     <label>Phone / WhatsApp<input name="phone" type="tel" minlength="6" maxlength="40" required autocomplete="tel"></label>
     <label class="check"><input name="marketing" type="checkbox"><span>Yes, send me news about upcoming classes and events.</span></label>
-    <p style="font-size:12px;line-height:1.5"><strong>Class &amp; cancellation policy</strong><br>A minimum of 4 participants is required. If there are too few bookings, the class will be cancelled no later than 3 hours before it starts and you will be notified by email. You can cancel your booking up to 4 hours before class starts. Emergency cancellations may occur later.</p>
-    <div class="actions"><button class="cancel" type="button">CANCEL</button><button class="confirm" type="submit">${isWaitlist?'JOIN WAITLIST':'CONFIRM BOOKING'}</button></div>
+    <p style="font-size:12px;line-height:1.5"><strong>${isCourse?'Course':'Class'} &amp; cancellation policy</strong><br>A minimum of 4 participants is required. If there are too few bookings, the ${isCourse?'course':'class'} will be cancelled no later than 3 hours before it starts and you will be notified by email. You can cancel ${isCourse?'the complete course':'your booking'} up to 4 hours before ${isCourse?'the first class':'class starts'}. Emergency cancellations may occur later.</p>
+    <div class="actions"><button class="cancel" type="button">CANCEL</button><button class="confirm" type="submit">${isWaitlist?'JOIN WAITLIST':isCourse?'CONFIRM COURSE':'CONFIRM BOOKING'}</button></div>
   </form>`;
   modal.querySelector('.cancel').addEventListener('click',()=>dialog.close());
   modal.querySelector('#bookingForm').addEventListener('submit',async event=>{
@@ -120,7 +142,6 @@ function openBooking(item,isWaitlist){
     button.textContent='SAVING…';
     const form=new FormData(event.currentTarget);
     const common={
-      p_session_id:item.id,
       p_dancer_name:form.get('dancer'),
       p_dancer_age:Number(form.get('age')),
       p_guardian_name:form.get('parent'),
@@ -131,10 +152,16 @@ function openBooking(item,isWaitlist){
       p_marketing_consent:form.get('marketing')==='on'
     };
     try{
-      const result=isWaitlist
-        ?await rpc('join_waitlist_v2',common)
+      const result=isCourse
+        ?await rpc('create_course_booking_v1',{
+          ...common,p_course_id:item.course_id,p_landing_path:landingPath,
+          p_utm_source:campaignValue('utm_source'),p_utm_medium:campaignValue('utm_medium'),
+          p_utm_campaign:campaignValue('utm_campaign')
+        })
+        :isWaitlist
+        ?await rpc('join_waitlist_v2',{...common,p_session_id:item.id})
         :await rpc('create_booking_v2',{
-          ...common,
+          ...common,p_session_id:item.id,
           p_landing_path:landingPath,
           p_utm_source:campaignValue('utm_source'),
           p_utm_medium:campaignValue('utm_medium'),
@@ -157,19 +184,19 @@ function openBooking(item,isWaitlist){
         ?`${location.origin}${location.pathname}?cancel=${encodeURIComponent(result.cancellation_token)}`:'';
       modal.innerHTML=`<div class="modal-logo"><img src="nellies-logo.png" alt="Nellies Studio" style="display:block;width:min(100%,330px);height:auto;margin:auto"><div class="tag">FIND YOUR RHYTHM</div></div>
       <div class="success"><div class="success-mark">✓</div>
-      <h2>${isWaitlist?'You are on the waitlist':'Thank you for your booking'}</h2>
+      <h2>${isWaitlist?'You are on the waitlist':isCourse?'Your course is booked':'Thank you for your booking'}</h2>
       <p><strong>${esc(form.get('dancer'))}</strong> is welcome to Nellies Studio.<br>
-      ${esc(item.title)}<br>${esc(classDate(item.starts_at))} · ${esc(classTime(item.starts_at,item.ends_at))}<br><br>
+      ${esc(item.title)}<br>${esc(classDate(item.starts_at))}${isCourse?`–${esc(classDate(lastCourseSession.starts_at))}`:''} · ${esc(classTime(item.starts_at,item.ends_at))}<br><br>
       Bring sneakers and water.<br>See you on the dance floor!</p>
-      <p style="font-size:12px;line-height:1.5">A minimum of 4 participants is required. If there are too few bookings, the class will be cancelled no later than 3 hours before it starts and you will be notified by email. You can cancel your booking up to 4 hours before class starts. Emergency cancellations may occur later.</p>
-      ${cancelUrl?`<p><a href="${esc(cancelUrl)}" style="color:#fff">Cancel this booking</a></p>`:''}
+      <p style="font-size:12px;line-height:1.5">${isCourse?'All 8 classes are reserved and one combined confirmation email is queued. ':''}A minimum of 4 participants is required. If there are too few bookings, the ${isCourse?'course':'class'} will be cancelled no later than 3 hours before it starts and you will be notified by email. You can cancel ${isCourse?'the complete course':'your booking'} up to 4 hours before ${isCourse?'the first class':'class starts'}. Emergency cancellations may occur later.</p>
+      ${cancelUrl?`<p><a href="${esc(cancelUrl)}" style="color:#fff">Cancel ${isCourse?'the complete course':'this booking'}</a></p>`:''}
       <p style="font-size:11px">Database test: confirmation emails are sent to the studio only.</p>
       <button class="confirm" type="button">DONE</button></div>`;
       modal.querySelector('.confirm').addEventListener('click',()=>{dialog.close();loadSessions()});
     }catch(error){
       alert(error.message.includes('full')?'The class just became full. Please reload and join the waitlist.':error.message);
       button.disabled=false;
-      button.textContent=isWaitlist?'JOIN WAITLIST':'CONFIRM BOOKING';
+      button.textContent=isWaitlist?'JOIN WAITLIST':isCourse?'CONFIRM COURSE':'CONFIRM BOOKING';
       await loadSessions();
     }
   });
