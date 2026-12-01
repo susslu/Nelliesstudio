@@ -6,13 +6,18 @@ const API_HEADERS={
   'Content-Type':'application/json'
 };
 let sessions=[];
+let selectedDateKey='';
+let selectedDayKey='tue';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
 const bangkokParts=value=>new Intl.DateTimeFormat('en-GB',{
   timeZone:'Asia/Bangkok',weekday:'short',day:'numeric',month:'long',year:'numeric',
   hour:'2-digit',minute:'2-digit',hour12:false
 }).formatToParts(new Date(value)).reduce((a,p)=>(a[p.type]=p.value,a),{});
+const dateKey=value=>{const p=bangkokParts(value);return `${p.year}-${String(p.month).toLowerCase()}-${String(p.day).padStart(2,'0')}`};
 const dayKey=value=>({Tue:'tue',Wed:'wed',Sat:'sat',Sun:'sun'})[bangkokParts(value).weekday]||'tue';
+const nextDay=value=>new Date(new Date(value).getTime()+86400000).toISOString();
+const isPoi=item=>String(item.title||'').toLowerCase().includes('poi');
 const classDate=value=>{
   const p=bangkokParts(value);
   return `${p.weekday}, ${p.day} ${p.month} ${p.year}`;
@@ -56,20 +61,35 @@ async function rpc(name,body={}){
 }
 
 async function loadSessions(){
-  document.querySelectorAll('.panel').forEach(p=>p.innerHTML='<div class="note">Loading classes…</div>');
+  document.getElementById('dateClasses').innerHTML='<div class="note">Loading classes…</div>';
   try{
     sessions=await rpc('list_bookable_sessions_v2');
     renderClasses();
   }catch(error){
-    document.querySelectorAll('.panel').forEach(p=>p.innerHTML='');
-    document.getElementById('tue').innerHTML=`<div class="note">Could not load classes. ${esc(error.message)}</div>`;
+    document.getElementById('dateClasses').innerHTML=`<div class="note">Could not load classes. ${esc(error.message)}</div>`;
   }
 }
 
 function renderClasses(){
-  document.querySelectorAll('.panel').forEach(p=>p.innerHTML='');
+  const picker=document.getElementById('datePicker');
+  const panel=document.getElementById('dateClasses');
+  picker.innerHTML='';
+  panel.innerHTML='';
+  const availableItems=selectedDayKey==='sun'
+    ?sessions.filter(item=>dayKey(item.starts_at)==='sat'&&isPoi(item)).map(item=>({item,displayDate:nextDay(item.starts_at)}))
+    :sessions.filter(item=>dayKey(item.starts_at)===selectedDayKey).map(item=>({item,displayDate:item.starts_at}));
+  const dates=[...new Map(availableItems.map(({displayDate})=>[dateKey(displayDate),displayDate])).entries()];
+  if(!selectedDateKey||!dates.some(([key])=>key===selectedDateKey))selectedDateKey=dates[0]?.[0]||'';
+  dates.slice(0,12).forEach(([key,value])=>{
+    const p=bangkokParts(value),button=document.createElement('button');
+    button.className='date-choice';button.type='button';button.setAttribute('aria-selected',String(key===selectedDateKey));
+    button.innerHTML=`<span>${esc(p.weekday.toUpperCase())}</span><strong>${esc(p.day)}</strong><span>${esc(p.month.slice(0,3).toUpperCase())}</span>`;
+    button.addEventListener('click',()=>{selectedDateKey=key;renderClasses()});picker.appendChild(button);
+  });
+  if(!selectedDateKey){panel.innerHTML='<div class="note">No classes available yet.</div>';return}
+  document.getElementById('selectedDate').textContent=classDate(dates.find(([key])=>key===selectedDateKey)?.[1]);
   const seenCourses=new Set();
-  sessions.forEach(item=>{
+  availableItems.filter(({displayDate})=>dateKey(displayDate)===selectedDateKey).map(({item})=>item).forEach(item=>{
     if(item.course_id){
       if(seenCourses.has(item.course_id))return;
       seenCourses.add(item.course_id);
@@ -85,12 +105,9 @@ function renderClasses(){
         <div class="availability">${left===0?'Fully booked':`${left} course spot${left===1?'':'s'} left`}</div>
       </div><button class="book" ${left===0?'disabled':''}>${left===0?'FULL':'BOOK COURSE'}</button>`;
       if(left>0)row.querySelector('.book').addEventListener('click',()=>openBooking(item,false));
-      document.getElementById(dayKey(item.starts_at))?.appendChild(row);
+      panel.appendChild(row);
       return;
     }
-    const key=dayKey(item.starts_at);
-    const panel=document.getElementById(key);
-    if(!panel)return;
     const left=Number(item.spots_left);
     const row=document.createElement('div');
     row.className='class';
@@ -103,9 +120,7 @@ function renderClasses(){
     row.querySelector('.book').addEventListener('click',()=>openBooking(item,left===0));
     panel.appendChild(row);
   });
-  document.querySelectorAll('.panel').forEach(panel=>{
-    if(!panel.children.length)panel.innerHTML='<div class="note">No test classes added for this day yet.</div>';
-  });
+  if(!panel.children.length)panel.innerHTML='<div class="note">No classes available on this date.</div>';
 }
 
 function openBooking(item,isWaitlist){
@@ -224,8 +239,9 @@ async function handleCancellation(){
 }
 
 document.querySelectorAll('.tab').forEach(tab=>tab.addEventListener('click',()=>{
+  selectedDayKey=tab.dataset.day;selectedDateKey='';
   document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',String(t===tab)));
-  document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===tab.dataset.day));
+  renderClasses();
 }));
 loadSessions().then(handleCancellation);
 
