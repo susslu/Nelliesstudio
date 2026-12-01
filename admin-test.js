@@ -65,23 +65,30 @@ async function loadDashboard(){
   const root=document.getElementById('classes');
   root.innerHTML='<div class="loading">Loading bookings…</div>';
   const now=new Date(Date.now()-24*60*60*1000).toISOString();
-  const [sessionsResult,bookingsResult]=await Promise.all([
+  const [sessionsResult,bookingsResult,passesResult,passUsesResult]=await Promise.all([
     client.from('class_sessions').select('id,title,age_group,starts_at,ends_at,capacity,status,confirmed_to_run_at,online_bookable,activity_type,price_thb,course_id,course_week').order('starts_at'),
-    client.from('bookings').select('id,session_id,dancer_name,dancer_age,guardian_name,email,phone,status,marketing_consent,booking_source,first_source,cancellation_token,created_at').order('created_at')
+    client.from('bookings').select('id,session_id,dancer_name,dancer_age,guardian_name,email,phone,status,marketing_consent,booking_source,first_source,cancellation_token,created_at').order('created_at'),
+    client.from('studio_pass_cards').select('id,dancer_name,guardian_name,email,phone,total_clips,remaining_clips,price_per_class_thb,status,created_at').order('created_at'),
+    client.from('studio_pass_uses').select('id,pass_card_id,booking_id,used_at,reversed_at').order('used_at')
   ]);
-  if(sessionsResult.error||bookingsResult.error){
-    root.innerHTML=`<div class="error">${esc(sessionsResult.error?.message||bookingsResult.error?.message||'Could not load bookings.')}</div>`;
+  if(sessionsResult.error||bookingsResult.error||passesResult.error||passUsesResult.error){
+    root.innerHTML=`<div class="error">${esc(sessionsResult.error?.message||bookingsResult.error?.message||passesResult.error?.message||passUsesResult.error?.message||'Could not load bookings.')}</div>`;
     return;
   }
   renderManual(sessionsResult.data,bookingsResult.data);
-  render(sessionsResult.data.filter(x=>x.starts_at>=now),bookingsResult.data);
+  render(sessionsResult.data.filter(x=>x.starts_at>=now),bookingsResult.data,passesResult.data,passUsesResult.data);
   renderStatistics(sessionsResult.data,bookingsResult.data);
-  renderCustomers(bookingsResult.data);
+  renderCustomers(bookingsResult.data,passesResult.data);
   renderCourseOverview(sessionsResult.data,bookingsResult.data);
 }
 
 function activityColor(item){const t=item.title.toLowerCase(),a=item.activity_type;if(a==='private')return '#d50000';if(a==='rental')return '#f4511e';if(a==='school')return '#0b8043';if(a==='other')return '#616161';if(/8.week/.test(t))return '#8e24aa';if(t.includes('adult'))return '#7986cb';if(t.includes('mini')||t.includes('play'))return '#e67c73';if(t.includes('teen'))return '#039be5';if(t.includes('poi'))return '#9e69af';if(t.includes('thai'))return '#0b8043';if(/7\s*[–-]\s*9/.test(t+' '+item.age_group))return '#f6bf26';if(/10\s*[–-]\s*12/.test(t+' '+item.age_group))return '#33b679';return '#616161';}
-function render(sessions,bookings){
+function passMatches(card,person){
+  const sameName=String(card.dancer_name||'').trim().toLowerCase()===String(person.dancer_name||'').trim().toLowerCase();
+  const email=String(person.email||'').trim().toLowerCase(),phone=whatsapp(person.phone);
+  return sameName&&((card.email&&String(card.email).toLowerCase()===email)||(card.phone&&whatsapp(card.phone)===phone));
+}
+function render(sessions,bookings,passCards,passUses){
   const root=document.getElementById('classes');
   root.innerHTML='';
   if(!sessions.length){root.innerHTML='<div class="empty">No upcoming classes.</div>';return}
@@ -110,9 +117,13 @@ function render(sessions,bookings){
     async function decide(action){if(action==='cancel'&&!reason.value){alert('Choose reason');return}if(!confirm(action==='cancel'?'Cancel entire class and all bookings?':'Confirm class will run?'))return;const {error}=await client.rpc('admin_class_decision',{p_session_id:item.id,p_decision:action,p_reason:action==='cancel'?reason.value:null});if(error)alert(error.message);else await loadDashboard()}
     yes.onclick=()=>decide('confirm');no.onclick=()=>decide('cancel');people.append(controls);
     list.forEach(person=>{
+      const card=[...passCards].reverse().find(c=>passMatches(c,person)&&c.status!=='cancelled');
+      const use=card&&passUses.find(u=>u.pass_card_id===card.id&&u.booking_id===person.id&&!u.reversed_at);
       const row=document.createElement('div');
       row.className='person';
-      row.innerHTML=`<div><div class="dancer">${esc(person.dancer_name)}${person.dancer_age?` · ${person.dancer_age} years`:''}</div><div class="parent">Parent: ${esc(person.guardian_name)}${person.marketing_consent?' · Mailing list':''}<br>Source: ${esc(person.booking_source||'direct')}</div><div class="contact"><a href="mailto:${encodeURIComponent(person.email)}">EMAIL</a><a href="tel:${esc(person.phone)}">CALL</a><a href="https://wa.me/${whatsapp(person.phone)}" target="_blank" rel="noopener">WHATSAPP</a></div></div><button class="cancel-booking" type="button">CANCEL</button>`;
+      row.innerHTML=`<div><div class="dancer">${esc(person.dancer_name)}${person.dancer_age?` · ${person.dancer_age} years`:''}</div><div class="parent">Parent: ${esc(person.guardian_name)}${person.marketing_consent?' · Mailing list':''}<br>Source: ${esc(person.booking_source||'direct')}${card?`<br><strong>10-class pass: ${card.remaining_clips}/${card.total_clips} clips left</strong>`:''}</div><div class="contact"><a href="mailto:${encodeURIComponent(person.email)}">EMAIL</a><a href="tel:${esc(person.phone)}">CALL</a><a href="https://wa.me/${whatsapp(person.phone)}" target="_blank" rel="noopener">WHATSAPP</a></div></div><div class="pass-actions"></div><button class="cancel-booking" type="button">CANCEL</button>`;
+      const actions=row.querySelector('.pass-actions');
+      if(card){const clip=document.createElement('button');clip.type='button';clip.textContent=use?'RESTORE CLIP':'USE 1 CLIP';clip.disabled=!use&&card.remaining_clips<=0;clip.onclick=async()=>{if(!confirm(use?'Restore this clip to the pass?':'Use one clip for this class?'))return;const {error}=await client.rpc(use?'admin_reverse_pass_clip':'admin_use_pass_clip',{p_pass_card_id:card.id,p_booking_id:person.id});if(error)alert(error.message);else await loadDashboard()};actions.append(clip)}
       row.querySelector('.cancel-booking').addEventListener('click',()=>cancelBooking(person,item));
       people.appendChild(row);
     });
@@ -134,7 +145,7 @@ client.auth.onAuthStateChange((event,session)=>{
 });
 start();
 
-function renderCustomers(bookings){
+function renderCustomers(bookings,passCards){
   let panel=document.getElementById('customerPanel');
   if(!panel){panel=document.createElement('section');panel.id='customerPanel';document.getElementById('classes').after(panel);}
   const groups=new Map();
@@ -146,17 +157,18 @@ function renderCustomers(bookings){
   }
   const customers=[...groups.values()].map(c=>{
     const last=c.rows[c.rows.length-1],first=c.rows[0];
-    return {email:c.email,name:last.guardian_name,dancer:last.dancer_name,age:last.dancer_age,phone:last.phone,first:first.first_source||first.booking_source||'unknown',source:last.booking_source||'unknown',count:c.rows.filter(b=>b.status==='confirmed').length,consent:last.marketing_consent===true};
+    const base={email:c.email,name:last.guardian_name,dancer:last.dancer_name,age:last.dancer_age,phone:last.phone,first:first.first_source||first.booking_source||'unknown',source:last.booking_source||'unknown',count:c.rows.filter(b=>b.status==='confirmed').length,consent:last.marketing_consent===true};
+    base.pass=[...passCards].reverse().find(p=>passMatches(p,{dancer_name:base.dancer,email:base.email,phone:base.phone})&&p.status!=='cancelled');return base;
   });
   panel.innerHTML='<h2>Customers</h2><p>Test data · grouped by dancer and email · latest recorded consent</p><label>Source <select id="customerSource"><option value="">All sources</option></select></label> <button type="button" id="exportCustomers">EXPORT CSV</button><div id="customerRows"></div>';
   const select=panel.querySelector('select');
   for(const source of [...new Set(customers.map(c=>c.source))].sort()){const o=document.createElement('option');o.value=source;o.textContent=source;select.append(o);}
   const filtered=()=>customers.filter(c=>!select.value||c.source===select.value);
-  function draw(){panel.querySelector('#customerRows').innerHTML=filtered().map(c=>'<div class="person" style="border:1px solid #444;border-radius:7px;padding:14px;margin:12px 0"><strong>'+esc(c.dancer)+' · '+esc(c.age)+' years</strong><div>Parent / contact: '+esc(c.name)+'</div><div>'+esc(c.email)+'</div><div>'+esc(c.phone)+'</div><div>First source: '+esc(c.first)+' · Latest booking source: '+esc(c.source)+'</div><div>Confirmed bookings: '+c.count+' · Mailing list: '+(c.consent?'Yes':'No')+'</div></div>').join('')||'<p>No customers.</p>';}
+  function draw(){const root=panel.querySelector('#customerRows');root.innerHTML='';for(const c of filtered()){const row=document.createElement('div');row.className='person';row.style.cssText='border:1px solid #444;border-radius:7px;padding:14px;margin:12px 0';row.innerHTML='<div><strong>'+esc(c.dancer)+' · '+esc(c.age)+' years</strong><div>Parent / contact: '+esc(c.name)+'</div><div>'+esc(c.email)+'</div><div>'+esc(c.phone)+'</div><div>First source: '+esc(c.first)+' · Latest booking source: '+esc(c.source)+'</div><div>Confirmed bookings: '+c.count+' · Mailing list: '+(c.consent?'Yes':'No')+'</div>'+(c.pass?'<div><strong>10-class pass: '+c.pass.remaining_clips+'/'+c.pass.total_clips+' clips left · '+c.pass.price_per_class_thb+' THB/class</strong></div>':'')+'</div>';if(!c.pass){const b=document.createElement('button');b.type='button';b.textContent='CREATE 10-CLIP PASS';b.onclick=async()=>{if(!confirm('Create a 10-clip pass for '+c.dancer+'?'))return;const {error}=await client.rpc('admin_create_pass_card',{p_dancer_name:c.dancer,p_guardian_name:c.name,p_email:c.email||null,p_phone:c.phone||null,p_total_clips:10,p_price_per_class_thb:290});if(error)alert(error.message);else await loadDashboard()};row.append(b)}root.append(row)}if(!root.children.length)root.innerHTML='<p>No customers.</p>';}
   select.addEventListener('change',draw);draw();
   panel.querySelector('#exportCustomers').addEventListener('click',()=>{
     const quote=v=>{let t=String(v??'');if(/^[\s]*[=+@-]/.test(t)||/^[\t\r\n]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"';};
-    const rows=[['Dancer name','Age','Parent / contact','Email','Phone','First source','Latest booking source','Confirmed bookings','Latest marketing consent'],...filtered().map(c=>[c.dancer,c.age,c.name,c.email,c.phone,c.first,c.source,c.count,c.consent?'Yes':'No'])];
+    const rows=[['Dancer name','Age','Parent / contact','Email','Phone','First source','Latest booking source','Confirmed bookings','Latest marketing consent','Pass clips left','Pass total clips'],...filtered().map(c=>[c.dancer,c.age,c.name,c.email,c.phone,c.first,c.source,c.count,c.consent?'Yes':'No',c.pass?.remaining_clips??'',c.pass?.total_clips??''])];
     const blob=new Blob(['\uFEFF'+rows.map(row=>row.map(quote).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});
     const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='nellies-test-customers.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   });
