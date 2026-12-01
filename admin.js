@@ -64,7 +64,7 @@ async function start(){
 async function loadDashboard(){
   const root=document.getElementById('classes');
   root.innerHTML='<div class="loading">Loading bookings…</div>';
-  const now=new Date(Date.now()-24*60*60*1000).toISOString();
+  const now=new Date().toISOString();
   const [sessionsResult,bookingsResult,passesResult,passUsesResult,rosterResult]=await Promise.all([
     client.from('class_sessions').select('id,title,age_group,starts_at,ends_at,capacity,status,confirmed_to_run_at,online_bookable,activity_type,price_thb,course_id,course_week').order('starts_at'),
     client.from('bookings').select('id,session_id,dancer_name,dancer_age,guardian_name,email,phone,status,marketing_consent,booking_source,first_source,cancellation_token,created_at').order('created_at'),
@@ -77,7 +77,7 @@ async function loadDashboard(){
     return;
   }
   renderManual(sessionsResult.data,bookingsResult.data);
-  render(sessionsResult.data.filter(x=>x.starts_at>=now),bookingsResult.data,passesResult.data,passUsesResult.data,rosterResult.data);
+  render(sessionsResult.data.filter(x=>x.starts_at>=now&&x.status==='scheduled'&&!/^TEST\s*[–-]/i.test(x.title)),bookingsResult.data,passesResult.data,passUsesResult.data,rosterResult.data);
   renderStatistics(sessionsResult.data,bookingsResult.data);
   renderCustomers(bookingsResult.data,passesResult.data,rosterResult.data);
   renderCourseOverview(sessionsResult.data,bookingsResult.data,rosterResult.data);
@@ -298,18 +298,23 @@ function renderCourseOverview(sessions,bookings,roster){
   let panel=document.getElementById('courseOverview');
   if(!panel){panel=document.createElement('section');panel.id='courseOverview';document.getElementById('classes').before(panel);}
   panel.replaceChildren();
-  const heading=document.createElement('h2');heading.textContent='8-week courses';panel.append(heading);
+  const heading=document.createElement('h2');heading.textContent='Ongoing 8-week courses';panel.append(heading);
   const groups=new Map();
   for(const s of sessions){if(!s.course_id)continue;if(!groups.has(s.course_id))groups.set(s.course_id,[]);groups.get(s.course_id).push(s);}
   if(!groups.size){const p=document.createElement('p');p.textContent='No linked courses yet.';panel.append(p);return;}
   for(const list of groups.values()){
     list.sort((a,b)=>a.course_week-b.course_week);
     const section=document.createElement('section');
-    const title=document.createElement('h3');title.textContent=list[0].title+' · '+list.length+'/8 sessions';section.append(title);
+    section.className='statcard';
+    section.style.borderLeft='5px solid '+activityColor(list[0]);
+    const title=document.createElement('h3');title.textContent=list[0].age_group;section.append(title);
     const n=roster.filter(r=>r.course_id===list[0].course_id&&r.status==='active').length;
     const names=roster.filter(r=>r.course_id===list[0].course_id&&r.status==='active').map(r=>r.dancer_name).join(', ');
-    const summary=document.createElement('p');summary.innerHTML='<strong>'+n+'/'+list[0].capacity+' participants · '+Math.max(0,list[0].capacity-n)+' places remaining</strong><br>'+esc(names);section.append(summary);
-    for(const s of list){const p=document.createElement('p');p.textContent='Week '+s.course_week+' · '+formatDate(s.starts_at)+' · '+n+'/'+s.capacity+' · '+s.status;section.append(p);}
+    const next=list.find(s=>s.status==='scheduled'&&new Date(s.starts_at)>new Date());
+    const remaining=Math.max(0,list[0].capacity-n);
+    const summary=document.createElement('p');summary.innerHTML='<strong style="font-size:18px;color:'+occupancyColor(n,list[0].capacity)+'">'+n+'/'+list[0].capacity+' participants · '+(remaining?remaining+' places remaining':'Full')+'</strong><br><span class="sub">Wednesdays '+esc(formatTime(list[0].starts_at))+'–'+esc(formatTime(list[0].ends_at))+' · '+esc(formatDate(list[0].starts_at))+'–'+esc(formatDate(list.at(-1).starts_at))+'</span>';section.append(summary);
+    const people=document.createElement('p');people.textContent=names;section.append(people);
+    const status=document.createElement('p');status.className='sub';status.textContent='Online booking closed'+(next?' · Next class: week '+next.course_week+', '+formatDate(next.starts_at):'');section.append(status);
     panel.append(section);
   }
 }
