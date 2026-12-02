@@ -309,7 +309,7 @@ document.getElementById('manageToggle')?.addEventListener('click',openManageClas
 
 function renderCourseOverview(sessions,bookings,roster){
   let panel=document.getElementById('courseOverview');
-  if(!panel){panel=document.createElement('section');panel.id='courseOverview';document.getElementById('classes').before(panel);}
+  if(!panel){panel=document.createElement('section');panel.id='courseOverview';document.getElementById('classes').after(panel);}
   panel.replaceChildren();
   const heading=document.createElement('h2');heading.textContent='Ongoing 8-week courses';panel.append(heading);
   const groups=new Map();
