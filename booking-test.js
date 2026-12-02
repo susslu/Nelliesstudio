@@ -9,6 +9,7 @@ let sessions=[];
 let selectedDayKey='tue';
 let selectedClassKey='';
 let selectedSessionIds=new Set();
+let calendarMonth='';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
 const bangkokParts=value=>new Intl.DateTimeFormat('en-GB',{
@@ -16,6 +17,7 @@ const bangkokParts=value=>new Intl.DateTimeFormat('en-GB',{
   hour:'2-digit',minute:'2-digit',hour12:false
 }).formatToParts(new Date(value)).reduce((a,p)=>(a[p.type]=p.value,a),{});
 const dateKey=value=>{const p=bangkokParts(value);return `${p.year}-${String(p.month).toLowerCase()}-${String(p.day).padStart(2,'0')}`};
+const ymd=value=>{const p=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(value)).reduce((a,x)=>(a[x.type]=x.value,a),{});return `${p.year}-${p.month}-${p.day}`};
 const dayKey=value=>({Tue:'tue',Wed:'wed',Sat:'sat',Sun:'sun'})[bangkokParts(value).weekday]||'tue';
 const nextDay=value=>new Date(new Date(value).getTime()+86400000).toISOString();
 const isPoi=item=>String(item.title||'').toLowerCase().includes('poi');
@@ -28,6 +30,18 @@ const classTime=(start,end)=>{
   return `${a.hour}:${a.minute}–${b.hour}:${b.minute}`;
 };
 const price=value=>value===0?'Free':`${Number(value).toLocaleString('en-US')} THB`;
+function pricingFor(item,count){
+  const adult=String(item.age_group||'').toLowerCase().includes('adult')||String(item.title||'').toLowerCase().includes('adult');
+  const single=Number(item.price_thb),five=adult?1800:1600,ten=adult?3500:2900;
+  if(isPoi(item))return {total:single*count,clips:count,label:'Workshop price',adult:false,single,five:0,ten:0,regular:single*count};
+  let best={total:single*count,clips:count,label:'Regular price'};
+  for(let tens=0;tens<=Math.ceil(count/10)+1;tens++)for(let fives=0;fives<=2;fives++)for(let singles=0;singles<=count;singles++){
+    const clips=tens*10+fives*5+singles;if(clips<count)continue;
+    const total=tens*ten+fives*five+singles*single;
+    if(total<best.total)best={total,clips,label:tens?`${tens*10}-Class Pass`:fives?`${fives*5}-Class Pass`:'Regular price'};
+  }
+  return {...best,adult,single,five,ten,regular:single*count};
+}
 
 const params=new URLSearchParams(location.search);
 function readStored(key){try{return sessionStorage.getItem(key)}catch{return null}}
@@ -72,25 +86,41 @@ async function loadSessions(){
 }
 
 function renderClasses(){
-  const picker=document.getElementById('datePicker');
-  const classPicker=document.getElementById('classPicker');
-  const panel=document.getElementById('dateClasses');
-  picker.innerHTML='';
-  classPicker.innerHTML='';
-  panel.innerHTML='';
+  const classPicker=document.getElementById('classPicker'),grid=document.getElementById('calendarGrid'),panel=document.getElementById('dateClasses');
+  classPicker.innerHTML='';grid.innerHTML='';panel.innerHTML='';
   const availableItems=selectedDayKey==='sun'
     ?sessions.filter(item=>dayKey(item.starts_at)==='sat'&&isPoi(item)).map(item=>({item,displayDate:nextDay(item.starts_at)}))
     :sessions.filter(item=>dayKey(item.starts_at)===selectedDayKey).map(item=>({item,displayDate:item.starts_at}));
   const classKey=item=>`${item.title}|${item.age_group||''}|${classTime(item.starts_at,item.ends_at)}`;
   const choices=[...new Map(availableItems.map(({item})=>[classKey(item),item])).entries()];
   if(!selectedClassKey||!choices.some(([key])=>key===selectedClassKey))selectedClassKey=choices[0]?.[0]||'';
-  choices.forEach(([key,item])=>{const button=document.createElement('button');button.className='class-choice';button.type='button';button.setAttribute('aria-selected',String(key===selectedClassKey));button.innerHTML=`${esc(item.title)}${item.age_group?` · ${esc(item.age_group)}`:''}<small>${esc(classTime(item.starts_at,item.ends_at))} · ${esc(price(item.price_thb))}</small>`;button.addEventListener('click',()=>{selectedClassKey=key;selectedSessionIds.clear();renderClasses()});classPicker.appendChild(button)});
+  choices.forEach(([key,item])=>{const b=document.createElement('button');b.className='class-choice';b.type='button';b.setAttribute('aria-selected',String(key===selectedClassKey));b.innerHTML=`${esc(item.title)}${item.age_group?` · ${esc(item.age_group)}`:''}<small>${esc(classTime(item.starts_at,item.ends_at))} · ${esc(price(item.price_thb))}</small>`;b.addEventListener('click',()=>{selectedClassKey=key;selectedSessionIds.clear();calendarMonth='';renderClasses()});classPicker.appendChild(b)});
   const matching=availableItems.filter(({item})=>classKey(item)===selectedClassKey);
-  matching.forEach(({item,displayDate})=>{const p=bangkokParts(displayDate),left=Number(item.spots_left),button=document.createElement('button');button.className='date-choice';button.type='button';button.disabled=left===0;button.setAttribute('aria-pressed',String(selectedSessionIds.has(item.id)));button.innerHTML=`<span>${esc(p.weekday.toUpperCase())}</span><strong>${esc(p.day)}</strong><span>${esc(p.month.slice(0,3).toUpperCase())}</span><span>${left===0?'FULL':left+' LEFT'}</span>`;button.addEventListener('click',()=>{selectedSessionIds.has(item.id)?selectedSessionIds.delete(item.id):selectedSessionIds.add(item.id);renderClasses()});picker.appendChild(button)});
-  const selected=matching.map(({item})=>item).filter(item=>selectedSessionIds.has(item.id));
+  const byDate=new Map(matching.map(entry=>[ymd(entry.displayDate),entry]));
+  const months=[...new Set([...byDate.keys()].map(key=>key.slice(0,7)))];
+  if(!calendarMonth||!months.includes(calendarMonth))calendarMonth=months[0]||'';
+  if(!calendarMonth){document.getElementById('calendarTitle').textContent='NO DATES';panel.innerHTML='<div class="note">No classes available for this day.</div>';return}
+  const [year,month]=calendarMonth.split('-').map(Number),monthIndex=month-1;
+  document.getElementById('calendarTitle').textContent=new Intl.DateTimeFormat('en-US',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(Date.UTC(year,monthIndex,1))).toUpperCase();
+  const firstOffset=(new Date(Date.UTC(year,monthIndex,1)).getUTCDay()+6)%7,daysInMonth=new Date(Date.UTC(year,month,0)).getUTCDate();
+  for(let i=0;i<firstOffset;i++)grid.appendChild(document.createElement('span'));
+  for(let day=1;day<=daysInMonth;day++){
+    const key=`${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`,entry=byDate.get(key),b=document.createElement('button');
+    b.type='button';b.className='calendar-day';b.textContent=day;
+    if(entry){const left=Number(entry.item.spots_left);b.classList.add(left?'available':'full');b.disabled=!left;b.setAttribute('aria-pressed',String(selectedSessionIds.has(entry.item.id)));b.setAttribute('aria-label',`${key} · ${left?left+' spots left':'full'}`);b.addEventListener('click',()=>{selectedSessionIds.has(entry.item.id)?selectedSessionIds.delete(entry.item.id):selectedSessionIds.add(entry.item.id);renderClasses()})}else b.disabled=true;
+    grid.appendChild(b);
+  }
+  const monthIndexNow=months.indexOf(calendarMonth),prev=document.getElementById('prevMonth'),next=document.getElementById('nextMonth');
+  prev.disabled=monthIndexNow<=0;next.disabled=monthIndexNow<0||monthIndexNow>=months.length-1;
+  prev.onclick=()=>{if(monthIndexNow>0){calendarMonth=months[monthIndexNow-1];renderClasses()}};
+  next.onclick=()=>{if(monthIndexNow<months.length-1){calendarMonth=months[monthIndexNow+1];renderClasses()}};
+  const selected=matching.map(({item})=>item).filter(item=>selectedSessionIds.has(item.id)).sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at));
   document.getElementById('selectedDate').textContent=selected.length?`${selected.length} date${selected.length===1?'':'s'} selected`:'No dates selected';
-  const bookButton=document.getElementById('bookSelected');bookButton.disabled=!selected.length;bookButton.textContent=selected.length?`BOOK ${selected.length} CLASS${selected.length===1?'':'ES'}`:'SELECT DATES';bookButton.onclick=()=>openBooking(selected,false);
-  if(!choices.length)panel.innerHTML='<div class="note">No classes available for this day.</div>';
+  const selectedItem=choices.find(([key])=>key===selectedClassKey)?.[1],offer=selectedItem?pricingFor(selectedItem,selected.length):null,priceBox=document.getElementById('priceBox');
+  if(!selected.length)priceBox.innerHTML='Choose one or more dates to see the price.';
+  else if(selected.length===4)priceBox.innerHTML=`<strong>${price(offer.total)}</strong>Regular price for 4 classes.<br><span class="save">Add one more class for only ${price(offer.five-offer.total)} and receive a 5-Class Pass.</span>`;
+  else priceBox.innerHTML=`<strong>${price(offer.total)}</strong>${offer.label}${offer.total<offer.regular?` · <span class="save">You save ${price(offer.regular-offer.total)}</span>`:''}${offer.clips>selected.length?`<br>${offer.clips-selected.length} clip${offer.clips-selected.length===1?'':'s'} remain for later.`:''}`;
+  const bookButton=document.getElementById('bookSelected');bookButton.disabled=!selected.length;bookButton.textContent=selected.length?`BOOK ${selected.length} CLASS${selected.length===1?'':'ES'} · ${price(offer.total)}`:'SELECT DATES';bookButton.onclick=()=>openBooking(selected,false);
 }
 
 function openBooking(items,isWaitlist){
@@ -107,7 +137,7 @@ function openBooking(items,isWaitlist){
   <div class="selected"><h2>${esc(item.title)}${item.age_group?` · ${esc(item.age_group)}`:''}</h2>
     ${isCourse?`<p style="line-height:1.5">One booking reserves the same place for all 8 weekly classes. You receive one confirmation email for the complete course.</p>`:classDescription(item)?`<p style="line-height:1.5">${esc(classDescription(item))}</p>`:""}<div class="facts"><div><div class="fact-label">${isCourse?'DATES':items.length>1?'SELECTED DATES':'DATE'}</div><div class="fact-value">${items.map(x=>esc(classDate(x.starts_at))).join('<br>')}${isCourse?`–${esc(classDate(lastCourseSession.starts_at))}`:''}</div></div>
     <div><div class="fact-label">TIME</div><div class="fact-value">${esc(classTime(item.starts_at,item.ends_at))}</div></div>
-    <div><div class="fact-label">${items.length>1?'TOTAL PRICE':'PRICE'}</div><div class="fact-value">${esc(price(isCourse?item.course_total_price_thb:Number(item.price_thb)*items.length))}</div></div>
+    <div><div class="fact-label">${items.length>1?'TOTAL PRICE':'PRICE'}</div><div class="fact-value">${esc(price(isCourse?item.course_total_price_thb:pricingFor(item,items.length).total))}</div></div>
     <div><div class="fact-label">LOCATION</div><div class="fact-value">${esc(item.location_name)}</div></div></div>
     <div class="selected-spots">${isWaitlist?'Class full · Join the waitlist':`${left} ${isCourse?'course ':''}spot${left===1?'':'s'} left`}</div>
   </div>
