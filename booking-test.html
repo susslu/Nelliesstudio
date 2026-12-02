@@ -50,7 +50,7 @@
  try{checkbox.checked=localStorage.getItem('nellies_test_analytics_consent')==='yes';if(checkbox.checked)enable()}catch{}
 })();
 </script>
-<script src="booking-test.js?v=37"></script>
+<script src="booking-test.js?v=38"></script>
 <script>
 (function(){const a=document.getElementById('scheduleTab'),b=document.getElementById('ourClassesTab'),s=document.getElementById('scheduleView'),c=document.getElementById('ourClassesView');const items=[['Adult Dance','Adults','400 THB · 60 min'],['Kids Dance','7–9 years','350 THB · 60 min'],['Kids Dance','10–12 years','350 THB · 60 min'],['Mini Dance','5–6 years','350 THB · 45 min'],['Teens Dance','12–16 years','350 THB · 60 min']];c.innerHTML=items.map(([title,age,price])=>'<article class="class" style="display:block"><div class="name">'+esc(title+' · '+age)+'</div><div class="detail" style="line-height:1.5">'+esc(classDescription({title,age_group:age}))+'</div><div class="detail">'+esc(price)+'</div></article>').join('')+'<button class="book" id="backSchedule">VIEW SCHEDULE</button>';function show(classes){s.hidden=classes;c.hidden=!classes;a.setAttribute('aria-selected',String(!classes));b.setAttribute('aria-selected',String(classes))}a.onclick=()=>show(false);b.onclick=()=>show(true);document.getElementById('backSchedule').onclick=()=>show(false)})();
 </script></body>
