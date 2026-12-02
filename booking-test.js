@@ -11,6 +11,7 @@ let selectedClassKey='';
 let selectedSessionIds=new Set();
 let calendarMonth='';
 let classChosen=false;
+let selectedPass='single';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
 const bangkokParts=value=>new Intl.DateTimeFormat('en-GB',{
@@ -42,6 +43,12 @@ function pricingFor(item,count){
     if(total<best.total)best={total,clips,label:tens?`${tens*10}-Class Pass`:fives?`${fives*5}-Class Pass`:'Regular price'};
   }
   return {...best,adult,single,five,ten,regular:single*count};
+}
+function chosenOffer(item,count){
+  const base=pricingFor(item,count);
+  if(isPoi(item)||selectedPass==='single')return {...base,total:base.single*count,clips:count,label:count===1?'Single class':'Single classes'};
+  if(selectedPass==='five')return {...base,total:base.five,clips:5,label:'5-Class Pass'};
+  return {...base,total:base.ten,clips:10,label:'10-Class Pass'};
 }
 
 const params=new URLSearchParams(location.search);
@@ -96,10 +103,13 @@ function renderClasses(){
   const choices=[...new Map(availableItems.map(({item})=>[classKey(item),item])).entries()];
   if(!choices.some(([key])=>key===selectedClassKey)){selectedClassKey='';classChosen=false}
   const visibleChoices=classChosen?choices.filter(([key])=>key===selectedClassKey):choices;
-  visibleChoices.forEach(([key,item])=>{const b=document.createElement('button');b.className='class-choice';b.type='button';b.setAttribute('aria-selected',String(classChosen&&key===selectedClassKey));b.innerHTML=`${esc(item.title)}${item.age_group?` · ${esc(item.age_group)}`:''}<small>${esc(classTime(item.starts_at,item.ends_at))} · ${esc(price(item.price_thb))}</small>`;b.addEventListener('click',()=>{selectedClassKey=key;classChosen=true;selectedSessionIds.clear();calendarMonth='';renderClasses()});classPicker.appendChild(b)});
-  if(classChosen){const change=document.createElement('button');change.className='change-class';change.type='button';change.textContent='CHANGE CLASS';change.addEventListener('click',()=>{classChosen=false;selectedClassKey='';selectedSessionIds.clear();calendarMonth='';renderClasses()});classPicker.appendChild(change)}
+  visibleChoices.forEach(([key,item])=>{const b=document.createElement('button');b.className='class-choice';b.type='button';b.setAttribute('aria-selected',String(classChosen&&key===selectedClassKey));b.innerHTML=`${esc(item.title)}${item.age_group?` · ${esc(item.age_group)}`:''}<small>${esc(classTime(item.starts_at,item.ends_at))} · ${esc(price(item.price_thb))}</small>`;b.addEventListener('click',()=>{selectedClassKey=key;classChosen=true;selectedPass='single';selectedSessionIds.clear();calendarMonth='';renderClasses()});classPicker.appendChild(b)});
+  if(classChosen){const change=document.createElement('button');change.className='change-class';change.type='button';change.textContent='CHANGE CLASS';change.addEventListener('click',()=>{classChosen=false;selectedClassKey='';selectedPass='single';selectedSessionIds.clear();calendarMonth='';renderClasses()});classPicker.appendChild(change)}
   document.getElementById('bookingDetails').hidden=!classChosen;
   if(!classChosen)return;
+  const selectedItem=choices.find(([key])=>key===selectedClassKey)?.[1],passSection=document.getElementById('passSection'),passPicker=document.getElementById('passPicker');
+  passSection.hidden=isPoi(selectedItem);document.getElementById('dateHeading').textContent=isPoi(selectedItem)?'3. Choose workshop date':'4. Choose one or more dates';passPicker.innerHTML='';
+  if(!isPoi(selectedItem)){const prices=pricingFor(selectedItem,1),options=[['single','PAY PER CLASS',prices.single,`1 class · ${price(prices.single)}`],['five','5-CLASS PASS',prices.five,`${price(prices.five/5)} / class`],['ten','10-CLASS PASS',prices.ten,`${price(prices.ten/10)} / class`]];options.forEach(([key,label,total,detail])=>{const b=document.createElement('button');b.type='button';b.className=`pass-option${key==='ten'?' best':''}`;b.setAttribute('aria-selected',String(selectedPass===key));b.innerHTML=`<strong>${label}</strong><span>${price(total)}</span><small>${detail}</small>`;b.addEventListener('click',()=>{selectedPass=key;const limit=key==='five'?5:key==='ten'?10:Infinity;if(selectedSessionIds.size>limit)selectedSessionIds=new Set([...selectedSessionIds].slice(0,limit));renderClasses()});passPicker.appendChild(b)})}
   const matching=availableItems.filter(({item})=>classKey(item)===selectedClassKey);
   const byDate=new Map(matching.map(entry=>[ymd(entry.displayDate),entry]));
   const months=[...new Set([...byDate.keys()].map(key=>key.slice(0,7)))];
@@ -112,7 +122,7 @@ function renderClasses(){
   for(let day=1;day<=daysInMonth;day++){
     const key=`${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`,entry=byDate.get(key),b=document.createElement('button');
     b.type='button';b.className='calendar-day';b.textContent=day;
-    if(entry){const left=Number(entry.item.spots_left);b.classList.add(left?'available':'full');b.disabled=!left;b.setAttribute('aria-pressed',String(selectedSessionIds.has(entry.item.id)));b.setAttribute('aria-label',`${key} · ${left?left+' spots left':'full'}`);b.addEventListener('click',()=>{selectedSessionIds.has(entry.item.id)?selectedSessionIds.delete(entry.item.id):selectedSessionIds.add(entry.item.id);renderClasses()})}else b.disabled=true;
+    if(entry){const left=Number(entry.item.spots_left);b.classList.add(left?'available':'full');b.disabled=!left;b.setAttribute('aria-pressed',String(selectedSessionIds.has(entry.item.id)));b.setAttribute('aria-label',`${key} · ${left?left+' spots left':'full'}`);b.addEventListener('click',()=>{if(selectedSessionIds.has(entry.item.id))selectedSessionIds.delete(entry.item.id);else{const limit=selectedPass==='five'?5:selectedPass==='ten'?10:Infinity;if(selectedSessionIds.size<limit)selectedSessionIds.add(entry.item.id)}renderClasses()})}else b.disabled=true;
     grid.appendChild(b);
   }
   const monthIndexNow=months.indexOf(calendarMonth),prev=document.getElementById('prevMonth'),next=document.getElementById('nextMonth');
@@ -121,12 +131,11 @@ function renderClasses(){
   next.onclick=()=>{if(monthIndexNow<months.length-1){calendarMonth=months[monthIndexNow+1];renderClasses()}};
   const selected=matching.map(({item})=>item).filter(item=>selectedSessionIds.has(item.id)).sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at));
   document.getElementById('selectedDate').textContent=selected.length?`${selected.length} date${selected.length===1?'':'s'} selected`:'No dates selected';
-  const selectedItem=choices.find(([key])=>key===selectedClassKey)?.[1],offer=selectedItem?pricingFor(selectedItem,selected.length):null,priceBox=document.getElementById('priceBox');
+  const offer=selectedItem?chosenOffer(selectedItem,selected.length):null,priceBox=document.getElementById('priceBox');
   if(!selected.length)priceBox.innerHTML='Choose one or more dates to see the price.';
-  else if(!isPoi(selectedItem)&&selected.length<5){const remaining=5-selected.length,extra=offer.five-offer.total;priceBox.innerHTML=`<strong>${price(offer.total)}</strong>Regular price for ${selected.length} class${selected.length===1?'':'es'}.<span class="unlock">Add ${remaining} more class${remaining===1?'':'es'} to unlock the lower 5-Class Pass price${extra>0?` for only ${price(extra)} more`:''}.</span>`}
-  else if(!isPoi(selectedItem)&&selected.length<10&&offer.clips<10){const remaining=10-selected.length;priceBox.innerHTML=`<strong>${price(offer.total)}</strong>${offer.label}${offer.total<offer.regular?`<span class="save">Lower price unlocked — you save ${price(offer.regular-offer.total)}!</span>`:''}<span class="unlock">Add ${remaining} more class${remaining===1?'':'es'} to unlock the 10-Class Pass price.</span>${offer.clips>selected.length?`<br>${offer.clips-selected.length} clip${offer.clips-selected.length===1?'':'s'} remain for later.`:''}`}
-  else priceBox.innerHTML=`<strong>${price(offer.total)}</strong>${offer.label}${offer.total<offer.regular?`<span class="save">Lower price unlocked — you save ${price(offer.regular-offer.total)}!</span>`:''}${offer.clips>selected.length?`<br>${offer.clips-selected.length} clip${offer.clips-selected.length===1?'':'s'} remain for later.`:''}`;
-  const bookButton=document.getElementById('bookSelected');bookButton.disabled=!selected.length;bookButton.textContent=selected.length?`BOOK ${selected.length} CLASS${selected.length===1?'':'ES'} · ${price(offer.total)}`:'SELECT DATES';bookButton.onclick=()=>openBooking(selected,false);
+  else if(selectedPass==='single'&&!isPoi(selectedItem)&&selected.length<5){const remaining=5-selected.length,passPrice=pricingFor(selectedItem,1).five,extra=passPrice-offer.total;priceBox.innerHTML=`<strong>${price(offer.total)}</strong>${offer.label}<span class="unlock">Add ${remaining} more class${remaining===1?'':'es'} or choose the 5-Class Pass${extra>0?` for ${price(extra)} more`:''}.</span>`}
+  else priceBox.innerHTML=`<strong>${price(offer.total)}</strong>${offer.label}${selectedPass!=='single'?`<span class="save">${selected.length} class${selected.length===1?'':'es'} booked · ${Math.max(0,offer.clips-selected.length)} clip${Math.max(0,offer.clips-selected.length)===1?'':'s'} remaining</span><br>Pay at the studio.`:''}`;
+  const bookButton=document.getElementById('bookSelected');bookButton.disabled=!selected.length;bookButton.textContent=selected.length?(selectedPass==='single'?`BOOK ${selected.length} CLASS${selected.length===1?'':'ES'} · ${price(offer.total)}`:`BOOK ${offer.label.toUpperCase()} · ${price(offer.total)}`):'SELECT DATES';bookButton.onclick=()=>openBooking(selected,false);
 }
 
 function openBooking(items,isWaitlist){
@@ -143,7 +152,7 @@ function openBooking(items,isWaitlist){
   <div class="selected"><h2>${esc(item.title)}${item.age_group?` · ${esc(item.age_group)}`:''}</h2>
     ${isCourse?`<p style="line-height:1.5">One booking reserves the same place for all 8 weekly classes. You receive one confirmation email for the complete course.</p>`:classDescription(item)?`<p style="line-height:1.5">${esc(classDescription(item))}</p>`:""}<div class="facts"><div><div class="fact-label">${isCourse?'DATES':items.length>1?'SELECTED DATES':'DATE'}</div><div class="fact-value">${items.map(x=>esc(classDate(x.starts_at))).join('<br>')}${isCourse?`–${esc(classDate(lastCourseSession.starts_at))}`:''}</div></div>
     <div><div class="fact-label">TIME</div><div class="fact-value">${esc(classTime(item.starts_at,item.ends_at))}</div></div>
-    <div><div class="fact-label">${items.length>1?'TOTAL PRICE':'PRICE'}</div><div class="fact-value">${esc(price(isCourse?item.course_total_price_thb:pricingFor(item,items.length).total))}</div></div>
+    <div><div class="fact-label">${items.length>1?'TOTAL PRICE':'PRICE'}</div><div class="fact-value">${esc(price(isCourse?item.course_total_price_thb:chosenOffer(item,items.length).total))}${!isCourse&&selectedPass!=='single'?`<br>${esc(chosenOffer(item,items.length).label)} · Pay at studio`:''}</div></div>
     <div><div class="fact-label">LOCATION</div><div class="fact-value">${esc(item.location_name)}</div></div></div>
     <div class="selected-spots">${isWaitlist?'Class full · Join the waitlist':`${left} ${isCourse?'course ':''}spot${left===1?'':'s'} left`}</div>
   </div>
@@ -245,7 +254,7 @@ async function handleCancellation(){
 }
 
 document.querySelectorAll('.tab').forEach(tab=>tab.addEventListener('click',()=>{
-  selectedDayKey=tab.dataset.day;selectedClassKey='';classChosen=false;selectedSessionIds.clear();
+  selectedDayKey=tab.dataset.day;selectedClassKey='';classChosen=false;selectedPass='single';selectedSessionIds.clear();
   document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',String(t===tab)));
   renderClasses();
 }));
