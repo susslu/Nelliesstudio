@@ -144,6 +144,7 @@ function openBooking(items,isWaitlist){
   const dialog=document.getElementById('bookingDialog');
   const modal=document.getElementById('modalContent');
   const isCourse=Boolean(item.course_id);
+  const isAdult=!isCourse&&(String(item.title||'')+' '+String(item.age_group||'')).toLowerCase().includes('adult');
   const courseSessions=isCourse?sessions.filter(s=>s.course_id===item.course_id).sort((a,b)=>a.course_week-b.course_week):[];
   const lastCourseSession=courseSessions.at(-1);
   const left=isCourse?Math.min(...courseSessions.map(s=>Number(s.spots_left))):Number(item.spots_left);
@@ -157,9 +158,9 @@ function openBooking(items,isWaitlist){
     <div class="selected-spots">${isWaitlist?'Class full · Join the waitlist':`${left} ${isCourse?'course ':''}spot${left===1?'':'s'} left`}</div>
   </div>
   <form id="bookingForm">
-    <label>Parent / guardian name<input name="parent" minlength="2" maxlength="100" required autocomplete="name"></label>
+    ${isAdult?`<label>Your name<input name="dancer" minlength="2" maxlength="100" required autocomplete="name"></label>`:`<label>Parent / guardian name<input name="parent" minlength="2" maxlength="100" required autocomplete="name"></label>
     <label>Dancer's name<input name="dancer" minlength="2" maxlength="100" required></label>
-    <label>Dancer's age<input name="age" type="number" min="2" max="99" inputmode="numeric" required></label>
+    <label>Dancer's age<input name="age" type="number" min="2" max="99" inputmode="numeric" required></label>`}
     <label>Email address<input name="email" type="email" maxlength="254" required autocomplete="email"></label>
     <label>Phone / WhatsApp<input name="phone" type="tel" minlength="6" maxlength="40" required autocomplete="tel"></label>
     <label class="check"><input name="marketing" type="checkbox"><span>Yes, send me news about upcoming classes and events.</span></label>
@@ -173,10 +174,11 @@ function openBooking(items,isWaitlist){
     button.disabled=true;
     button.textContent='SAVING…';
     const form=new FormData(event.currentTarget);
+    const dancerName=String(form.get('dancer')||'').trim();
     const common={
-      p_dancer_name:form.get('dancer'),
-      p_dancer_age:Number(form.get('age')),
-      p_guardian_name:form.get('parent'),
+      p_dancer_name:dancerName,
+      p_dancer_age:isAdult?null:Number(form.get('age')),
+      p_guardian_name:isAdult?dancerName:form.get('parent'),
       p_email:form.get('email'),
       p_phone:form.get('phone'),
       p_first_source:firstSource,
@@ -192,6 +194,12 @@ function openBooking(items,isWaitlist){
         })
         :isWaitlist
         ?await rpc('join_waitlist_v2',{...common,p_session_id:item.id})
+        :selectedPass!=='single'
+        ?await rpc('create_pass_booking_v1',{
+          ...common,p_session_ids:items.map(x=>x.id),p_total_clips:selectedPass==='five'?5:10,
+          p_landing_path:landingPath,p_utm_source:campaignValue('utm_source'),
+          p_utm_medium:campaignValue('utm_medium'),p_utm_campaign:campaignValue('utm_campaign')
+        })
         :await Promise.all(items.map(x=>rpc('create_booking_v2',{
           ...common,p_session_id:x.id,p_landing_path:landingPath,
           p_utm_source:campaignValue('utm_source'),p_utm_medium:campaignValue('utm_medium'),p_utm_campaign:campaignValue('utm_campaign')
@@ -217,7 +225,7 @@ function openBooking(items,isWaitlist){
       <h2>${isWaitlist?'You are on the waitlist':isCourse?'Your course is booked':'Thank you for your booking'}</h2>
       <p><strong>${esc(form.get('dancer'))}</strong> is welcome to Nellies Studio.<br>
       ${esc(item.title)}<br>${items.map(x=>esc(classDate(x.starts_at))).join('<br>')}${isCourse?`–${esc(classDate(lastCourseSession.starts_at))}`:''}<br>${esc(classTime(item.starts_at,item.ends_at))}<br><br>
-      Bring sneakers and water.<br>See you on the dance floor!</p>
+      ${selectedPass!=='single'&&!isCourse&&!isWaitlist?`${esc(chosenOffer(item,items.length).label)} · ${esc(price(chosenOffer(item,items.length).total))}<br>${chosenOffer(item,items.length).clips-items.length} clips remaining · Pay at the studio.<br><br>`:''}Bring sneakers and water.<br>See you on the dance floor!</p>
       <p style="font-size:12px;line-height:1.5">${isCourse?'All 8 classes are reserved and one combined confirmation email is queued. ':''}A minimum of 4 participants is required. If there are too few bookings, the ${isCourse?'course':'class'} will be cancelled no later than 3 hours before it starts and you will be notified by email. You can cancel ${isCourse?'the complete course':'your booking'} up to 4 hours before ${isCourse?'the first class':'class starts'}. Emergency cancellations may occur later.</p>
       ${cancelUrl?`<p><a href="${esc(cancelUrl)}" style="color:#fff">Cancel ${isCourse?'the complete course':'this booking'}</a></p>`:''}
       <p style="font-size:11px">Database test: confirmation emails are sent to the studio only.</p>
