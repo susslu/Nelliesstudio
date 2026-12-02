@@ -65,13 +65,13 @@ gtag('config','G-CJW7F6CV80',{
 <h1>FIND YOUR RHYTHM</h1>
 <section aria-label="Nellies Studio promotional dance video">
 <div class="video-wrap" id="videoWrap">
-<video id="promoVideo" controls playsinline preload="metadata" poster="" aria-label="Current Nellies Studio promotional video">
+<video id="promoVideo" controls autoplay muted playsinline loop preload="auto" poster="" aria-label="Current Nellies Studio promotional video">
 <source src="promo.mp4" type="video/mp4">
 </video>
 <div class="placeholder" id="placeholder" hidden>OUR NEXT DANCE VIDEO IS COMING SOON.<br>Discover our classes and join us on the dance floor.</div>
 </div></section>
 <nav class="actions" aria-label="Explore Nellies Studio">
-<a class="btn primary" href="/">BOOK YOUR CLASS</a>
+<a class="btn primary" href="/?source=flyer_video&amp;utm_source=qr_flyer&amp;utm_medium=qr&amp;landing=watch">BOOK YOUR CLASS</a>
 <a class="btn secondary" href="/dance.html">DANCE GALLERY</a>
 </nav>
 <div class="footer">ENERGY &nbsp;·&nbsp; CREATE &nbsp;·&nbsp; FREEDOM<br><br>KOH LANTA</div>
@@ -79,6 +79,10 @@ gtag('config','G-CJW7F6CV80',{
 <script>
 (function(){
 const video=document.getElementById('promoVideo'),placeholder=document.getElementById('placeholder');
+video.muted=true;video.defaultMuted=true;
+const startVideo=()=>video.play().catch(()=>{});
+video.addEventListener('canplay',startVideo,{once:true});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)startVideo()});
 video.addEventListener('loadedmetadata',()=>{if(video.videoWidth&&video.videoHeight){const w=document.getElementById('videoWrap');const ratio=video.videoWidth/video.videoHeight;w.style.aspectRatio=String(ratio);w.style.width=`min(100%, 350px, ${ratio*(window.innerHeight<=700?60:68)}dvh)`;}});function unavailable(){video.hidden=true;video.style.display='none';placeholder.hidden=false;}
 video.addEventListener('error',unavailable);
 const source=video.querySelector('source');source.addEventListener('error',unavailable);
