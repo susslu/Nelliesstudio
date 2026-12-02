@@ -13,6 +13,12 @@ gtag('config','G-CJW7F6CV80',{
   const campaign={};
   keys.forEach(k=>{const v=incoming.get(k);if(v)campaign[k]=v;});
   if(Object.keys(campaign).length) sessionStorage.setItem('nellies_campaign',JSON.stringify(campaign));
+  if(incoming.has('source')||keys.some(k=>incoming.has(k))){
+    const clean=new URL(location.href);
+    clean.searchParams.delete('source');
+    keys.forEach(k=>clean.searchParams.delete(k));
+    history.replaceState(null,'',clean.pathname+clean.search+clean.hash);
+  }
   document.addEventListener('click',function(event){
     const link=event.target.closest('a[href*="calendly.com"]');
     if(!link)return;
