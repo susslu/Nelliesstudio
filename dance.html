@@ -1,50 +1,43 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#090909">
-  <title>Dance Gallery | Nellies Studio</title>
-  <style>
-    *{box-sizing:border-box}html{background:#090909}body{margin:0;background:#090909;color:#fff;font-family:Arial,Helvetica,sans-serif}
-    main{width:min(100%,760px);margin:auto;padding:22px 16px 86px}.logo{display:block;width:min(88%,380px);height:auto;margin:0 auto 10px}
-    .tag{text-align:center;color:#ccc;font-size:11px;letter-spacing:4px;margin-bottom:22px}.nav{display:flex;justify-content:center;gap:24px;margin-bottom:30px}
-    .nav a{color:#eee;text-decoration:none;border-bottom:1px solid #777;padding-bottom:6px;font-size:11px;letter-spacing:1px;font-weight:700}
-    h1{text-align:center;font-size:clamp(27px,8vw,44px);margin:0 0 5px}.intro{text-align:center;color:#aaa;font-size:13px;line-height:1.5;margin:0 auto 34px;max-width:520px}
-    section{margin:0 0 38px}.section-head{display:flex;align-items:end;justify-content:space-between;gap:12px;margin-bottom:12px}
-    h2{font-size:19px;margin:0}.age{color:#aaa;font-size:12px}.videos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-    .phone{position:relative;overflow:hidden;border:1px solid #454545;border-radius:17px;background:#000;aspect-ratio:9/16;box-shadow:0 7px 20px rgba(0,0,0,.28)}
-    video{display:block;width:100%;height:100%;object-fit:contain;background:#000}.book-row{text-align:center;margin-top:14px}
-    .book{display:inline-block;background:#fff;color:#090909;text-decoration:none;border-radius:4px;padding:12px 18px;font-size:11px;font-weight:800;letter-spacing:.4px}
-    footer{text-align:center;border-top:1px solid #333;padding-top:25px;color:#999;font-size:11px;letter-spacing:1.7px;line-height:1.8}
-    @media(max-width:560px){main{padding-left:12px;padding-right:12px}.videos{grid-template-columns:repeat(2,minmax(0,1fr))}.phone:nth-child(3){grid-column:1/-1;width:calc(50% - 5px);justify-self:center}}
-  </style>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090909">
+<title>Dance Gallery | Nellies Studio</title>
+<style>
+*{box-sizing:border-box}html,body{background:#090909}body{margin:0;color:#fff;font-family:Arial,Helvetica,sans-serif}button,a{font:inherit}
+main{width:min(100%,920px);margin:auto;padding:22px 16px 86px}.logo{display:block;width:min(88%,380px);height:auto;margin:0 auto 10px}.tag{text-align:center;color:#ccc;font-size:11px;letter-spacing:4px;margin-bottom:22px}
+.nav{display:flex;justify-content:center;gap:24px;margin-bottom:30px}.nav a{color:#eee;text-decoration:none;border-bottom:1px solid #777;padding-bottom:6px;font-size:11px;letter-spacing:1px;font-weight:700}
+h1{text-align:center;font-size:clamp(27px,8vw,44px);margin:0 0 5px}.intro{text-align:center;color:#aaa;font-size:14px;line-height:1.5;margin:0 auto 30px;max-width:560px}
+.folders{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px 18px;align-items:start}.folder{text-align:center}.phone{position:relative;width:min(100%,190px);aspect-ratio:9/16;margin:auto;overflow:hidden;border:2px solid #555;border-radius:25px;background:#151515;box-shadow:0 14px 30px #0006;display:block;padding:0;color:#fff;cursor:pointer}
+.phone:before{content:"";position:absolute;z-index:3;top:7px;left:50%;width:28%;height:5px;border-radius:10px;background:#080808;transform:translateX(-50%)}.cover{width:100%;height:100%;object-fit:cover;display:block;transition:.3s}.phone:hover .cover,.phone:focus-visible .cover{transform:scale(1.035);filter:brightness(.85)}
+.shade{position:absolute;inset:0;background:linear-gradient(180deg,transparent 38%,#0002 51%,#000f 100%)}.card-copy{position:absolute;z-index:2;left:10px;right:10px;bottom:13px}.card-copy strong{display:block;font-size:16px;line-height:1.12}.card-copy small{display:block;margin-top:5px;color:#ddd;font-size:12px}
+.watch,.coming{display:inline-block;margin-top:10px;border:1px solid #ddd;border-radius:999px;padding:6px 11px;font-size:11px;font-weight:800;letter-spacing:.7px;background:#0006}.book{display:inline-block;margin-top:10px;background:#fff;color:#090909;text-decoration:none;border-radius:4px;padding:10px 13px;font-size:11px;font-weight:800;letter-spacing:.35px}
+.soon .phone{cursor:default;border-color:#333}.soon .cover{filter:grayscale(.35) brightness(.52)}.soon .coming{background:#242424;border-color:#484848;color:#ddd}
+dialog{width:min(94vw,880px);max-height:92vh;border:1px solid #444;border-radius:16px;background:#101010;color:#fff;padding:0;box-shadow:0 24px 80px #000b}dialog::backdrop{background:#000d}.modal-head{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:17px 18px;background:#101010;border-bottom:1px solid #333}.modal-head h2{margin:0;font-size:20px}.close{width:38px;height:38px;border:1px solid #555;border-radius:50%;background:#1b1b1b;color:#fff;font-size:22px;cursor:pointer}
+.gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;padding:18px}.video-phone{overflow:hidden;border:1px solid #444;border-radius:20px;background:#000;aspect-ratio:9/16}.gallery video{display:block;width:100%;height:100%;object-fit:contain;background:#000}.modal-actions{text-align:center;padding:0 18px 22px}.modal-actions .book{padding:12px 18px}
+footer{text-align:center;border-top:1px solid #333;margin-top:42px;padding-top:25px;color:#999;font-size:11px;letter-spacing:1.7px;line-height:1.8}
+@media(max-width:690px){main{padding-left:12px;padding-right:12px}.folders{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 12px}.phone{width:min(100%,174px)}.gallery{grid-template-columns:repeat(2,minmax(0,1fr));padding:12px;gap:10px}.video-phone:last-child:nth-child(odd){grid-column:1/-1;width:calc(50% - 5px);justify-self:center}}
+</style>
 </head>
-<body>
-<main>
-  <img class="logo" src="/nellies-logo.png" alt="Nellies Studio Koh Lanta">
-  <div class="tag">FIND YOUR RHYTHM</div>
-  <nav class="nav" aria-label="Website navigation"><a href="/booking-test.html">BOOK A CLASS</a><a href="/dance.html" aria-current="page">DANCE GALLERY</a></nav>
-  <h1>DANCE GALLERY</h1>
-  <p class="intro">A glimpse of the energy, confidence and joy inside Nellies Studio.</p>
-  <section><div class="section-head"><h2>Adult Dance</h2><span class="age">All levels</span></div><div class="videos">
-    <div class="phone"><video controls muted loop playsinline preload="metadata" src="/gallery-videos/adult-1.mp4"></video></div><div class="phone"><video controls muted loop playsinline preload="metadata" src="/gallery-videos/adult-2.mp4"></video></div><div class="phone"><video controls muted loop playsinline preload="metadata" src="/gallery-videos/adult-3.mp4"></video></div>
-  </div><div class="book-row"><a class="book" href="/booking-test.html?day=tue&amp;class=adult">BOOK ADULT DANCE</a></div></section>
-  <section><div class="section-head"><h2>Play &amp; Dance</h2><span class="age">Ages 5–6</span></div><div class="videos">
-    <div class="phone"><video controls muted loop playsinline preload="metadata" src="/gallery-videos/play-1.mp4"></video></div><div class="phone"><video controls muted loop playsinline preload="metadata" src="/gallery-videos/play-2.mp4"></video></div><div class="phone"><video controls muted loop playsinline preload="metadata" src="/gallery-videos/play-3.mp4"></video></div>
-  </div><div class="book-row"><a class="book" href="/booking-test.html?day=wed&amp;class=mini">BOOK PLAY &amp; DANCE</a></div></section>
-  <section><div class="section-head"><h2>Poi</h2><span class="age">Beginner &amp; Advanced</span></div><div class="videos">
-    <div class="phone"><video controls muted loop playsinline preload="metadata" src="/gallery-videos/poi-1.mp4"></video></div><div class="phone"><video controls muted loop playsinline preload="metadata" src="/gallery-videos/poi-2.mp4"></video></div><div class="phone"><video controls muted loop playsinline preload="metadata" src="/gallery-videos/poi-3.mp4"></video></div>
-  </div><div class="book-row"><a class="book" href="/booking-test.html?day=sat&amp;class=poi">BOOK A POI WORKSHOP</a></div></section>
-  <section><div class="section-head"><h2>Kids Dance</h2><span class="age">Ages 7–9</span></div><div class="videos">
-    <div class="phone"><video controls muted loop playsinline preload="metadata" src="/gallery-videos/kids-7-9-1.mp4"></video></div><div class="phone"><video controls muted loop playsinline preload="metadata" src="/gallery-videos/kids-7-9-2.mp4"></video></div>
-  </div><div class="book-row"><a class="book" href="/booking-test.html?day=tue&amp;class=kids">BOOK KIDS 7–9</a></div></section>
-  <section><div class="section-head"><h2>Kids Dance</h2><span class="age">Ages 10–12</span></div><div class="videos">
-    <div class="phone"><video controls muted loop playsinline preload="metadata" src="/gallery-videos/kids-10-12-1.mp4"></video></div><div class="phone"><video controls muted loop playsinline preload="metadata" src="/gallery-videos/kids-10-12-2.mp4"></video></div>
-  </div><div class="book-row"><a class="book" href="/booking-test.html?day=tue&amp;class=junior">BOOK KIDS 10–12</a></div></section>
-  <footer>MORE THAN JUST DANCE<br>NELLIES STUDIO · KOH LANTA</footer>
-</main>
-<script>document.querySelectorAll('video').forEach(v=>{v.addEventListener('play',()=>document.querySelectorAll('video').forEach(other=>{if(other!==v)other.pause()}))});</script>
-<script src="/contact-button.js?v=1"></script>
-</body>
-</html>
+<body><main>
+<img class="logo" src="/nellies-logo.png" alt="Nellies Studio Koh Lanta"><div class="tag">FIND YOUR RHYTHM</div>
+<nav class="nav"><a href="/booking-test.html">BOOK A CLASS</a><a href="/dance.html" aria-current="page">DANCE GALLERY</a></nav>
+<h1>DANCE GALLERY</h1><p class="intro">Choose a class, open the phone and step inside Nellies Studio.</p>
+<div class="folders">
+  <article class="folder" data-title="Adult Dance" data-book="/booking-test.html?day=tue&amp;class=adult" data-videos="adult-1.mp4,adult-2.mp4,adult-3.mp4"><button class="phone" type="button" aria-label="Watch Adult Dance videos"><video class="cover" muted playsinline preload="metadata" src="/gallery-videos/adult-1.mp4"></video><span class="shade"></span><span class="card-copy"><strong>Adult Dance</strong><small>All levels</small><span class="watch">WATCH</span></span></button><a class="book" href="/booking-test.html?day=tue&amp;class=adult">BOOK ADULT DANCE</a></article>
+  <article class="folder" data-title="Play &amp; Dance" data-book="/booking-test.html?day=wed&amp;class=mini" data-videos="play-1.mp4,play-2.mp4,play-3.mp4"><button class="phone" type="button" aria-label="Watch Play and Dance videos"><video class="cover" muted playsinline preload="metadata" src="/gallery-videos/play-1.mp4"></video><span class="shade"></span><span class="card-copy"><strong>Play &amp; Dance</strong><small>Ages 5–6</small><span class="watch">WATCH</span></span></button><a class="book" href="/booking-test.html?day=wed&amp;class=mini">BOOK PLAY &amp; DANCE</a></article>
+  <article class="folder" data-title="Poi" data-book="/booking-test.html?day=sat&amp;class=poi" data-videos="poi-1.mp4,poi-2.mp4,poi-3.mp4"><button class="phone" type="button" aria-label="Watch Poi videos"><video class="cover" muted playsinline preload="metadata" src="/gallery-videos/poi-1.mp4"></video><span class="shade"></span><span class="card-copy"><strong>Poi</strong><small>Beginner &amp; Advanced</small><span class="watch">WATCH</span></span></button><a class="book" href="/booking-test.html?day=sat&amp;class=poi">BOOK POI</a></article>
+  <article class="folder" data-title="Kids Dance · 7–9" data-book="/booking-test.html?day=tue&amp;class=kids" data-videos="kids-7-9-1.mp4,kids-7-9-2.mp4"><button class="phone" type="button" aria-label="Watch Kids Dance 7 to 9 videos"><video class="cover" muted playsinline preload="metadata" src="/gallery-videos/kids-7-9-1.mp4"></video><span class="shade"></span><span class="card-copy"><strong>Kids Dance</strong><small>Ages 7–9</small><span class="watch">WATCH</span></span></button><a class="book" href="/booking-test.html?day=tue&amp;class=kids">BOOK KIDS 7–9</a></article>
+  <article class="folder" data-title="Kids Dance · 10–12" data-book="/booking-test.html?day=tue&amp;class=junior" data-videos="kids-10-12-1.mp4,kids-10-12-2.mp4"><button class="phone" type="button" aria-label="Watch Kids Dance 10 to 12 videos"><video class="cover" muted playsinline preload="metadata" src="/gallery-videos/kids-10-12-1.mp4"></video><span class="shade"></span><span class="card-copy"><strong>Kids Dance</strong><small>Ages 10–12</small><span class="watch">WATCH</span></span></button><a class="book" href="/booking-test.html?day=tue&amp;class=junior">BOOK KIDS 10–12</a></article>
+  <article class="folder soon"><div class="phone" aria-label="Hip Hop with Time coming soon"><video class="cover" muted playsinline preload="metadata" src="/gallery-videos/kids-10-12-1.mp4"></video><span class="shade"></span><span class="card-copy"><strong>Hip Hop with Time</strong><span class="coming">COMING SOON</span></span></div></article>
+  <article class="folder soon"><div class="phone" aria-label="Thai Dance coming soon"><video class="cover" muted playsinline preload="metadata" src="/gallery-videos/poi-1.mp4"></video><span class="shade"></span><span class="card-copy"><strong>Thai Dance</strong><span class="coming">COMING SOON</span></span></div></article>
+</div>
+<footer>MORE THAN JUST DANCE<br>NELLIES STUDIO · KOH LANTA</footer></main>
+<dialog id="galleryDialog" aria-labelledby="galleryTitle"><div class="modal-head"><h2 id="galleryTitle"></h2><button class="close" type="button" aria-label="Close gallery">×</button></div><div class="gallery" id="galleryVideos"></div><div class="modal-actions"><a class="book" id="galleryBook" href="/booking-test.html">BOOK THIS CLASS</a></div></dialog>
+<script>
+const dialog=document.getElementById('galleryDialog'),title=document.getElementById('galleryTitle'),gallery=document.getElementById('galleryVideos'),book=document.getElementById('galleryBook');
+document.querySelectorAll('video.cover').forEach(video=>video.addEventListener('loadedmetadata',()=>{video.currentTime=Math.min(1,video.duration/3)},{once:true}));
+function closeGallery(){dialog.querySelectorAll('video').forEach(v=>{v.pause();v.removeAttribute('src');v.load()});dialog.close();gallery.innerHTML=''}
+document.querySelectorAll('.folder[data-videos] .phone').forEach(button=>button.addEventListener('click',()=>{const folder=button.closest('.folder');title.textContent=folder.dataset.title;book.href=folder.dataset.book;gallery.innerHTML=folder.dataset.videos.split(',').map((file,i)=>`<div class="video-phone"><video controls playsinline preload="metadata" ${i?'':'autoplay'} src="/gallery-videos/${file}"></video></div>`).join('');dialog.showModal();gallery.querySelectorAll('video').forEach(v=>v.addEventListener('play',()=>gallery.querySelectorAll('video').forEach(other=>{if(other!==v)other.pause()}))) }));
+dialog.querySelector('.close').addEventListener('click',closeGallery);dialog.addEventListener('click',e=>{if(e.target===dialog)closeGallery()});dialog.addEventListener('cancel',e=>{e.preventDefault();closeGallery()});
+</script><script src="/contact-button.js?v=1"></script></body></html>
