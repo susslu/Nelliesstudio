@@ -145,6 +145,7 @@ function openBooking(items,isWaitlist){
   const modal=document.getElementById('modalContent');
   const isCourse=Boolean(item.course_id);
   const poi=isPoi(item);
+  const minimumParticipants=poi?3:4;
   const isAdult=!isCourse&&(String(item.title||'')+' '+String(item.age_group||'')).toLowerCase().includes('adult');
   const courseSessions=isCourse?sessions.filter(s=>s.course_id===item.course_id).sort((a,b)=>a.course_week-b.course_week):[];
   const lastCourseSession=courseSessions.at(-1);
@@ -165,7 +166,7 @@ function openBooking(items,isWaitlist){
     <label>Email address<input name="email" type="email" maxlength="254" required autocomplete="email"></label>
     <label>Phone / WhatsApp<input name="phone" type="tel" minlength="6" maxlength="40" required autocomplete="tel"></label>
     <label class="check"><input name="marketing" type="checkbox"><span>Yes, send me news about upcoming classes and events.</span></label>
-    <p style="font-size:12px;line-height:1.5"><strong>${isCourse?'Course':'Class'} &amp; cancellation policy</strong><br>A minimum of 4 participants is required. If there are too few bookings, the ${isCourse?'course':'class'} will be cancelled no later than 3 hours before it starts and you will be notified by email. You can cancel ${isCourse?'the complete course':'your booking'} up to 4 hours before ${isCourse?'the first class':'class starts'}. Emergency cancellations may occur later.</p>
+    <p style="font-size:12px;line-height:1.5"><strong>${isCourse?'Course':poi?'Workshop':'Class'} &amp; cancellation policy</strong><br>A minimum of ${minimumParticipants} participants is required. If there are too few bookings, the ${isCourse?'course':poi?'workshop':'class'} will be cancelled no later than 3 hours before it starts and you will be notified by email. You can cancel ${isCourse?'the complete course':poi?'the complete workshop':'your booking'} up to 4 hours before ${isCourse||poi?'the first class':'class starts'}. Emergency cancellations may occur later.</p>
     <div class="actions"><button class="cancel" type="button">CANCEL</button><button class="confirm" type="submit">${isWaitlist?'JOIN WAITLIST':isCourse?'CONFIRM COURSE':poi?'CONFIRM 2-DAY WORKSHOP':items.length>1?`CONFIRM ${items.length} BOOKINGS`:'CONFIRM BOOKING'}</button></div>
   </form>`;
   modal.querySelector('.cancel').addEventListener('click',()=>dialog.close());
