@@ -52,6 +52,18 @@ function chosenOffer(item,count){
 }
 
 const params=new URLSearchParams(location.search);
+const requestedDay=params.get('day');
+const requestedClass=params.get('class');
+let requestedClassApplied=false;
+if(['tue','wed','sat','sun'].includes(requestedDay))selectedDayKey=requestedDay;
+function matchesRequestedClass(item){
+  const text=`${item.title||''} ${item.age_group||''}`.toLowerCase();
+  return requestedClass==='adult'?text.includes('adult'):
+    requestedClass==='mini'?(text.includes('mini')||text.includes('play')):
+    requestedClass==='poi'?text.includes('poi'):
+    requestedClass==='kids'?(text.includes('7')&&text.includes('9')):
+    requestedClass==='junior'?(text.includes('10')&&text.includes('12')):false;
+}
 function readStored(key){try{return sessionStorage.getItem(key)}catch{return null}}
 function writeStored(key,value){try{sessionStorage.setItem(key,value)}catch{}}
 function currentSource(){
@@ -101,6 +113,11 @@ function renderClasses(){
     :sessions.filter(item=>dayKey(item.starts_at)===selectedDayKey).map(item=>({item,displayDate:item.starts_at}));
   const classKey=item=>`${item.title}|${item.age_group||''}|${classTime(item.starts_at,item.ends_at)}`;
   const choices=[...new Map(availableItems.map(({item})=>[classKey(item),item])).entries()];
+  if(!requestedClassApplied&&requestedClass){
+    const requested=choices.find(([,item])=>matchesRequestedClass(item));
+    requestedClassApplied=true;
+    if(requested){selectedClassKey=requested[0];classChosen=true}
+  }
   if(!choices.some(([key])=>key===selectedClassKey)){selectedClassKey='';classChosen=false}
   const visibleChoices=classChosen?choices.filter(([key])=>key===selectedClassKey):choices;
   visibleChoices.forEach(([key,item])=>{const b=document.createElement('button');b.className='class-choice';b.type='button';b.setAttribute('aria-selected',String(classChosen&&key===selectedClassKey));b.innerHTML=`${esc(item.title)}${item.age_group?` · ${esc(item.age_group)}`:''}<small>${esc(classTime(item.starts_at,item.ends_at))} · ${esc(price(item.price_thb))}</small>`;b.addEventListener('click',()=>{selectedClassKey=key;classChosen=true;selectedPass='single';selectedSessionIds.clear();calendarMonth='';renderClasses()});classPicker.appendChild(b)});
@@ -269,11 +286,14 @@ async function handleCancellation(){
   dialog.showModal();
 }
 
-document.querySelectorAll('.tab').forEach(tab=>tab.addEventListener('click',()=>{
+document.querySelectorAll('.tab').forEach(tab=>{
+  tab.setAttribute('aria-selected',String(tab.dataset.day===selectedDayKey));
+  tab.addEventListener('click',()=>{
   selectedDayKey=tab.dataset.day;selectedClassKey='';classChosen=false;selectedPass='single';selectedSessionIds.clear();
   document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',String(t===tab)));
   renderClasses();
-}));
+  });
+});
 loadSessions().then(handleCancellation);
 
 function classDescription(item){const t=String(item.title||'').toLowerCase(),a=String(item.age_group||'');if(t.includes('poi'))return 'This is a two-day workshop. One booking reserves both Saturday and Sunday at the same time. Total price: 1,000 THB.';if(t.includes('course'))return '';if(t.includes('adult'))return 'Dance, move and have fun! Learn choreography in a relaxed atmosphere. All levels welcome.';if(t.includes('mini')||t.includes('play'))return 'Fun and playful dance with music, rhythm and movement!';if(t.includes('teen'))return 'Explore Hip Hop, K-Pop & Street Dance! Build skills, confidence and creativity.';if(t.includes('kids')&&a.includes('7'))return 'Fun Hip Hop, K-Pop & Street Dance! Learn new moves and build confidence.';if(t.includes('kids')&&a.includes('10'))return 'Energetic Hip Hop, K-Pop & Street Dance! Learn choreography and develop your dance skills.';return ''}
