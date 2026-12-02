@@ -130,12 +130,12 @@ function renderClasses(){
   prev.onclick=()=>{if(monthIndexNow>0){calendarMonth=months[monthIndexNow-1];renderClasses()}};
   next.onclick=()=>{if(monthIndexNow<months.length-1){calendarMonth=months[monthIndexNow+1];renderClasses()}};
   const selected=matching.map(({item})=>item).filter(item=>selectedSessionIds.has(item.id)).sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at));
-  document.getElementById('selectedDate').textContent=selected.length?`${selected.length} date${selected.length===1?'':'s'} selected`:'No dates selected';
+  document.getElementById('selectedDate').textContent=selected.length?(isPoi(selectedItem)?`${selected.length} two-day workshop${selected.length===1?'':'s'} selected`:`${selected.length} date${selected.length===1?'':'s'} selected`):'No dates selected';
   const offer=selectedItem?chosenOffer(selectedItem,selected.length):null,priceBox=document.getElementById('priceBox');
   if(!selected.length)priceBox.innerHTML='Choose one or more dates to see the price.';
   else if(selectedPass==='single'&&!isPoi(selectedItem)&&selected.length<5){const remaining=5-selected.length,passPrice=pricingFor(selectedItem,1).five,extra=passPrice-offer.total;priceBox.innerHTML=`<strong>${price(offer.total)}</strong>${offer.label}<span class="unlock">Add ${remaining} more class${remaining===1?'':'es'} or choose the 5-Class Pass${extra>0?` for ${price(extra)} more`:''}.</span>`}
   else priceBox.innerHTML=`<strong>${price(offer.total)}</strong>${offer.label}${selectedPass!=='single'?`<span class="save">${selected.length} class${selected.length===1?'':'es'} booked · ${Math.max(0,offer.clips-selected.length)} clip${Math.max(0,offer.clips-selected.length)===1?'':'s'} remaining</span><br>Pay at the studio.`:''}`;
-  const bookButton=document.getElementById('bookSelected');bookButton.disabled=!selected.length;bookButton.textContent=selected.length?(selectedPass==='single'?`BOOK ${selected.length} CLASS${selected.length===1?'':'ES'} · ${price(offer.total)}`:`BOOK ${offer.label.toUpperCase()} · ${price(offer.total)}`):'SELECT DATES';bookButton.onclick=()=>openBooking(selected,false);
+  const bookButton=document.getElementById('bookSelected');bookButton.disabled=!selected.length;bookButton.textContent=selected.length?(isPoi(selectedItem)?`BOOK ${selected.length===1?'WORKSHOP':selected.length+' WORKSHOPS'} · ${price(offer.total)}`:selectedPass==='single'?`BOOK ${selected.length} CLASS${selected.length===1?'':'ES'} · ${price(offer.total)}`:`BOOK ${offer.label.toUpperCase()} · ${price(offer.total)}`):'SELECT DATES';bookButton.onclick=()=>openBooking(selected,false);
 }
 
 function openBooking(items,isWaitlist){
@@ -144,14 +144,15 @@ function openBooking(items,isWaitlist){
   const dialog=document.getElementById('bookingDialog');
   const modal=document.getElementById('modalContent');
   const isCourse=Boolean(item.course_id);
+  const poi=isPoi(item);
   const isAdult=!isCourse&&(String(item.title||'')+' '+String(item.age_group||'')).toLowerCase().includes('adult');
   const courseSessions=isCourse?sessions.filter(s=>s.course_id===item.course_id).sort((a,b)=>a.course_week-b.course_week):[];
   const lastCourseSession=courseSessions.at(-1);
   const left=isCourse?Math.min(...courseSessions.map(s=>Number(s.spots_left))):Number(item.spots_left);
   modal.innerHTML=`<div class="modal-logo"><img src="nellies-logo.png" alt="Nellies Studio" style="display:block;width:min(100%,330px);height:auto;margin:auto"><div class="tag">FIND YOUR RHYTHM</div></div>
-  <div class="modal-title">${isWaitlist?'JOIN THE WAITLIST':isCourse?'BOOK THE 8-WEEK COURSE':items.length>1?`BOOK ${items.length} CLASSES`:'BOOK YOUR SPOT'}</div>
+  <div class="modal-title">${isWaitlist?'JOIN THE WAITLIST':isCourse?'BOOK THE 8-WEEK COURSE':poi?'BOOK THE 2-DAY WORKSHOP':items.length>1?`BOOK ${items.length} CLASSES`:'BOOK YOUR SPOT'}</div>
   <div class="selected"><h2>${esc(item.title)}${item.age_group?` · ${esc(item.age_group)}`:''}</h2>
-    ${isCourse?`<p style="line-height:1.5">One booking reserves the same place for all 8 weekly classes. You receive one confirmation email for the complete course.</p>`:classDescription(item)?`<p style="line-height:1.5">${esc(classDescription(item))}</p>`:""}<div class="facts"><div><div class="fact-label">${isCourse?'DATES':items.length>1?'SELECTED DATES':'DATE'}</div><div class="fact-value">${items.map(x=>esc(classDate(x.starts_at))).join('<br>')}${isCourse?`–${esc(classDate(lastCourseSession.starts_at))}`:''}</div></div>
+    ${isCourse?`<p style="line-height:1.5">One booking reserves the same place for all 8 weekly classes. You receive one confirmation email for the complete course.</p>`:classDescription(item)?`<p style="line-height:1.5">${esc(classDescription(item))}</p>`:""}<div class="facts"><div><div class="fact-label">${isCourse||poi?'DATES':items.length>1?'SELECTED DATES':'DATE'}</div><div class="fact-value">${poi?`${esc(classDate(item.starts_at))}<br>${esc(classDate(nextDay(item.starts_at)))}`:items.map(x=>esc(classDate(x.starts_at))).join('<br>')}${isCourse?`–${esc(classDate(lastCourseSession.starts_at))}`:''}</div></div>
     <div><div class="fact-label">TIME</div><div class="fact-value">${esc(classTime(item.starts_at,item.ends_at))}</div></div>
     <div><div class="fact-label">${items.length>1?'TOTAL PRICE':'PRICE'}</div><div class="fact-value">${esc(price(isCourse?item.course_total_price_thb:chosenOffer(item,items.length).total))}${!isCourse&&selectedPass!=='single'?`<br>${esc(chosenOffer(item,items.length).label)} · Pay at studio`:''}</div></div>
     <div><div class="fact-label">LOCATION</div><div class="fact-value">${esc(item.location_name)}</div></div></div>
@@ -165,7 +166,7 @@ function openBooking(items,isWaitlist){
     <label>Phone / WhatsApp<input name="phone" type="tel" minlength="6" maxlength="40" required autocomplete="tel"></label>
     <label class="check"><input name="marketing" type="checkbox"><span>Yes, send me news about upcoming classes and events.</span></label>
     <p style="font-size:12px;line-height:1.5"><strong>${isCourse?'Course':'Class'} &amp; cancellation policy</strong><br>A minimum of 4 participants is required. If there are too few bookings, the ${isCourse?'course':'class'} will be cancelled no later than 3 hours before it starts and you will be notified by email. You can cancel ${isCourse?'the complete course':'your booking'} up to 4 hours before ${isCourse?'the first class':'class starts'}. Emergency cancellations may occur later.</p>
-    <div class="actions"><button class="cancel" type="button">CANCEL</button><button class="confirm" type="submit">${isWaitlist?'JOIN WAITLIST':isCourse?'CONFIRM COURSE':items.length>1?`CONFIRM ${items.length} BOOKINGS`:'CONFIRM BOOKING'}</button></div>
+    <div class="actions"><button class="cancel" type="button">CANCEL</button><button class="confirm" type="submit">${isWaitlist?'JOIN WAITLIST':isCourse?'CONFIRM COURSE':poi?'CONFIRM 2-DAY WORKSHOP':items.length>1?`CONFIRM ${items.length} BOOKINGS`:'CONFIRM BOOKING'}</button></div>
   </form>`;
   modal.querySelector('.cancel').addEventListener('click',()=>dialog.close());
   modal.querySelector('#bookingForm').addEventListener('submit',async event=>{
@@ -189,6 +190,12 @@ function openBooking(items,isWaitlist){
       const results=isCourse
         ?await rpc('create_course_booking_v1',{
           ...common,p_course_id:item.course_id,p_landing_path:landingPath,
+          p_utm_source:campaignValue('utm_source'),p_utm_medium:campaignValue('utm_medium'),
+          p_utm_campaign:campaignValue('utm_campaign')
+        })
+        :poi
+        ?await rpc('create_poi_booking_v1',{
+          ...common,p_session_id:item.id,p_landing_path:landingPath,
           p_utm_source:campaignValue('utm_source'),p_utm_medium:campaignValue('utm_medium'),
           p_utm_campaign:campaignValue('utm_campaign')
         })
@@ -234,7 +241,7 @@ function openBooking(items,isWaitlist){
     }catch(error){
       alert(error.message.includes('full')?'The class just became full. Please reload and join the waitlist.':error.message);
       button.disabled=false;
-      button.textContent=isWaitlist?'JOIN WAITLIST':isCourse?'CONFIRM COURSE':'CONFIRM BOOKING';
+      button.textContent=isWaitlist?'JOIN WAITLIST':isCourse?'CONFIRM COURSE':poi?'CONFIRM 2-DAY WORKSHOP':'CONFIRM BOOKING';
       await loadSessions();
     }
   });
