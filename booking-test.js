@@ -230,7 +230,7 @@ function openBooking(items,isWaitlist){
         ?`${location.origin}${location.pathname}?cancel=${encodeURIComponent(result.cancellation_token)}`:'';
       modal.innerHTML=`<div class="modal-logo"><img src="nellies-logo.png" alt="Nellies Studio" style="display:block;width:min(100%,330px);height:auto;margin:auto"><div class="tag">FIND YOUR RHYTHM</div></div>
       <div class="success"><div class="success-mark">✓</div>
-      <h2>${isWaitlist?'You are on the waitlist':isCourse?'Your course is booked':'Thank you for your booking'}</h2>
+      <h2>${isWaitlist?'You are on the waitlist':isCourse?'Your course is booked':poi?'Your 2-day workshop is booked':'Thank you for your booking'}</h2>
       <p><strong>${esc(form.get('dancer'))}</strong> is welcome to Nellies Studio.<br>
       ${esc(item.title)}<br>${poi?`${esc(classDate(item.starts_at))}<br>${esc(classDate(nextDay(item.starts_at)))}`:items.map(x=>esc(classDate(x.starts_at))).join('<br>')}${isCourse?`–${esc(classDate(lastCourseSession.starts_at))}`:''}<br>${esc(classTime(item.starts_at,item.ends_at))}<br><br>
       ${selectedPass!=='single'&&!isCourse&&!isWaitlist?`${esc(chosenOffer(item,items.length).label)} · ${esc(price(chosenOffer(item,items.length).total))}<br>${chosenOffer(item,items.length).clips-items.length} clips remaining · Pay at the studio.<br><br>`:''}<strong>Please bring:</strong><br>• Water bottle<br>• Comfortable clothes and sneakers<br><br>See you on the dance floor!</p>
