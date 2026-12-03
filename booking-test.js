@@ -259,7 +259,6 @@ function openBooking(items,isWaitlist){
       ${selectedPass!=='single'&&!isCourse&&!isWaitlist?`${esc(chosenOffer(item,items.length).label)} · ${esc(price(chosenOffer(item,items.length).total))}<br>${chosenOffer(item,items.length).clips-items.length} clips remaining · Pay at the studio.<br><br>`:''}<strong>Please bring:</strong><br>• Water bottle<br>• Comfortable clothes and sneakers<br><br>See you on the dance floor!</p>
       <p style="font-size:12px;line-height:1.5">${isCourse?'All 8 classes are reserved and one combined confirmation email is queued. ':poi?'Both workshop days are reserved and one combined confirmation email is queued. ':''}A minimum of ${minimumParticipants} participants is required. If there are too few bookings, the ${isCourse?'course':poi?'workshop':'class'} will be cancelled no later than 3 hours before it starts and you will be notified by email. You can cancel ${isCourse?'the complete course':poi?'the complete workshop':'your booking'} up to 4 hours before ${isCourse||poi?'the first class':'class starts'}. Emergency cancellations may occur later.</p>
       ${cancelUrl?`<p><a href="${esc(cancelUrl)}" style="color:#fff">Cancel ${isCourse?'the complete course':poi?'the complete workshop':'this booking'}</a></p>`:''}
-      <p style="font-size:11px">Database test: confirmation emails are sent to the studio only.</p>
       <button class="confirm" type="button">DONE</button></div>`;
       modal.querySelector('.confirm').addEventListener('click',()=>{dialog.close();loadSessions()});
     }catch(error){
