@@ -73,15 +73,21 @@ function currentSource(){
   if(/(^|\.)instagram\.com$/.test(host))return 'instagram';
   if(/(^|\.)(facebook\.com|fb\.com)$/.test(host))return 'facebook';
   if(/(^|\.)google\.[a-z.]+$/.test(host))return 'google';
-  if(host===location.hostname)return readStored('nellies_test_source')||'direct';
+  if(host===location.hostname)return readStored('nellies_source')||'direct';
   return 'direct';
 }
 const bookingSource=currentSource();
-writeStored('nellies_test_source',bookingSource);
+writeStored('nellies_source',bookingSource);
 let firstSource=bookingSource;
 try{const previous=localStorage.getItem('nellies_first_source');if(previous)firstSource=previous;else localStorage.setItem('nellies_first_source',firstSource)}catch{}
-const landingPath=params.get('landing')==='watch'?'/watch':(params.has('source')||params.has('utm_source'))?location.pathname:readStored('nellies_test_landing')||location.pathname;
-function campaignValue(key){return params.get(key)||readStored('nellies_test_'+key)||null}
+const landingPath=params.get('landing')==='watch'?'/watch':(params.has('source')||params.has('utm_source'))?location.pathname:readStored('nellies_landing')||location.pathname;
+function campaignValue(key){return params.get(key)||readStored('nellies_'+key)||null}
+if(params.has('source')||['utm_source','utm_medium','utm_campaign','utm_content','utm_term'].some(key=>params.has(key))){
+  const clean=new URL(location.href);
+  clean.searchParams.delete('source');
+  for(const key of ['utm_source','utm_medium','utm_campaign','utm_content','utm_term'])clean.searchParams.delete(key);
+  history.replaceState(null,'',clean.pathname+clean.search+clean.hash);
+}
 
 async function rpc(name,body={}){
   const response=await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`,{
