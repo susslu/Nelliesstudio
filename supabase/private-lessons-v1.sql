@@ -96,7 +96,7 @@ returns table(
   course_id uuid,course_week integer,course_total_price_thb integer,
   course_enrollment_closes_at timestamptz,activity_type text,minimum_participants integer
 )
-language sql stable set search_path=''
+language sql stable security definer set search_path=''
 as $$ select * from private.list_bookable_sessions_v3() $$;
 
 create or replace function private.create_private_booking_v1(
@@ -164,7 +164,7 @@ create or replace function public.create_private_booking_v1(
   p_landing_path text default null,p_utm_source text default null,p_utm_medium text default null,
   p_utm_campaign text default null,p_marketing_consent boolean default false
 )
-returns jsonb language sql set search_path=''
+returns jsonb language sql security definer set search_path=''
 as $$
   select private.create_private_booking_v1(
     p_session_id,p_dancer_name,p_guardian_name,p_email,p_phone,p_participant_count,
