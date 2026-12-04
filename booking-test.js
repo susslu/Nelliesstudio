@@ -20,7 +20,7 @@ const bangkokParts=value=>new Intl.DateTimeFormat('en-GB',{
 }).formatToParts(new Date(value)).reduce((a,p)=>(a[p.type]=p.value,a),{});
 const dateKey=value=>{const p=bangkokParts(value);return `${p.year}-${String(p.month).toLowerCase()}-${String(p.day).padStart(2,'0')}`};
 const ymd=value=>{const p=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(value)).reduce((a,x)=>(a[x.type]=x.value,a),{});return `${p.year}-${p.month}-${p.day}`};
-const dayKey=value=>({Tue:'tue',Wed:'wed',Sat:'sat',Sun:'sun'})[bangkokParts(value).weekday]||'tue';
+const dayKey=value=>({Mon:'mon',Tue:'tue',Wed:'wed',Sat:'sat',Sun:'sun'})[bangkokParts(value).weekday]||'tue';
 const nextDay=value=>new Date(new Date(value).getTime()+86400000).toISOString();
 const isPoi=item=>String(item.title||'').toLowerCase().includes('poi');
 const classDate=value=>{
@@ -55,7 +55,7 @@ const params=new URLSearchParams(location.search);
 const requestedDay=params.get('day');
 const requestedClass=params.get('class');
 let requestedClassApplied=false;
-if(['tue','wed','sat','sun'].includes(requestedDay))selectedDayKey=requestedDay;
+if(['mon','tue','wed','sat','sun'].includes(requestedDay))selectedDayKey=requestedDay;
 function matchesRequestedClass(item){
   const text=`${item.title||''} ${item.age_group||''}`.toLowerCase();
   return requestedClass==='adult'?text.includes('adult'):
