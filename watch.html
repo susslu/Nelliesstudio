@@ -25,9 +25,15 @@ a.btn{display:block;text-decoration:none;padding:13px 6px;border:1px solid white
 window.dataLayer=window.dataLayer||[];
 function gtag(){dataLayer.push(arguments);}
 gtag('js',new Date());
-gtag('config','G-CJW7F6CV80',{
-  linker:{domains:['nelliesstudio.com','www.nelliesstudio.com','calendly.com']}
-});
+// Attribute untagged direct Watch landings to the printed flyer campaign.
+const watchParams=new URLSearchParams(location.search);
+const watchFlyerLanding=!document.referrer&&!watchParams.has('source')&&!Array.from(watchParams.keys()).some(k=>k.startsWith('utm_'));
+const watchConfig={linker:{domains:['nelliesstudio.com','www.nelliesstudio.com','calendly.com']}};
+if(watchFlyerLanding){
+  Object.assign(watchConfig,{campaign_source:'qr_flyer',campaign_medium:'qr',campaign_name:'flyer_video'});
+}
+gtag('config','G-CJW7F6CV80',watchConfig);
+if(watchFlyerLanding)gtag('event','flyer_watch_visit',{landing_path:'/watch'});
 (function(){
   const keys=['utm_source','utm_medium','utm_campaign','utm_content','utm_term'];
   const incoming=new URLSearchParams(location.search);
