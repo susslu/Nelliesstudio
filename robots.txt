@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://nelliesstudio.com/sitemap.xml
