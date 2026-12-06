@@ -80,15 +80,29 @@ function render(sessions,bookings,passCards,passUses,roster){
   const root=document.getElementById('classes');
   root.innerHTML='';
   if(!sessions.length){root.innerHTML='<div class="empty">No upcoming classes.</div>';return}
-  sessions.forEach((item,index)=>{
+  const day=v=>new Date(+new Date(v)+25200000).toISOString().slice(0,10);
+  const first=new Date(day(sessions[0].starts_at)+'T00:00:00Z'), monday=+first-((first.getUTCDay()+6)%7)*86400000;
+  let offset=0,bookedOnly=false,showHidden=false;
+  let hidden=new Set();try{hidden=new Set(JSON.parse(localStorage.getItem('studioHiddenClasses')||'[]'))}catch{}
+  const nav=document.createElement('div');nav.style.cssText='display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0';
+  nav.innerHTML='<button>‹</button><strong></strong><button>›</button><button>ALL CLASSES</button><button>SHOW HIDDEN</button>';root.append(nav);
+  const body=document.createElement('div');root.append(body);const [prev,next,filter,hiddenBtn]=nav.querySelectorAll('button');
+  function draw(){body.innerHTML='';const lo=new Date(monday+offset*604800000),hi=new Date(+lo+604800000);nav.querySelector('strong').textContent=lo.toISOString().slice(0,10)+' – '+new Date(+hi-86400000).toISOString().slice(0,10);prev.disabled=offset===0;let lastDay='';
+  sessions.filter(x=>day(x.starts_at)>=lo.toISOString().slice(0,10)&&day(x.starts_at)<hi.toISOString().slice(0,10)).forEach((item,index)=>{
     const list=bookings.filter(b=>b.session_id===item.id&&b.status==='confirmed');
     const coursePeople=item.course_id?roster.filter(r=>r.course_id===item.course_id&&r.status==='active'):[];
     const occupied=item.course_id?coursePeople.length:list.length;
+    if((bookedOnly&&!occupied)||(!showHidden&&hidden.has(item.id)))return;
+    if(lastDay!==day(item.starts_at)){lastDay=day(item.starts_at);const h=document.createElement('h3');h.textContent=formatDate(item.starts_at);body.append(h)}
     const section=document.createElement('section');
-    section.className=`class${index===0?' open':''}`;section.style.borderLeft='5px solid '+activityColor(item);
-    section.innerHTML=`<button class="class-head"><span><span class="time">${esc(formatDate(item.starts_at))} · ${esc(formatTime(item.starts_at))}–${esc(formatTime(item.ends_at))}</span><span class="name">${esc(item.title)}${item.age_group?` · ${esc(item.age_group)}`:''}</span></span><span class="count" style="color:${item.status==="cancelled"?"#df6868":occupancyColor(occupied,item.capacity)}">${item.status==="cancelled"?"Cancelled":`${occupied}/${item.capacity}<br>${occupancyLabel(occupied,item.capacity)}`}</span></button><div class="people"></div>`;
+    section.className='class';section.style.borderLeft='5px solid '+activityColor(item);
+    section.innerHTML=`<button class="class-head"><span><span class="time">${esc(formatTime(item.starts_at))}–${esc(formatTime(item.ends_at))}</span><span class="name">${esc(item.title)}${item.age_group?` · ${esc(item.age_group)}`:''}</span></span><span class="count" style="color:${item.status==="cancelled"?"#df6868":occupied===0?"#999":occupied>=Math.min(4,item.capacity)?"#65b78b":"#e7b55e"}">${item.status==="cancelled"?"Cancelled":`${occupied}/${item.capacity}`}</span></button><div class="people"></div>`;
     section.querySelector('.class-head').addEventListener('click',()=>section.classList.toggle('open'));
+    const head=section.querySelector('.class-head');head.style.padding='9px 12px';section.style.marginBottom='6px';
+    const actionsBar=document.createElement('div');actionsBar.hidden=!hidden.has(item.id);actionsBar.style.padding='4px 10px';const hide=document.createElement('button');hide.type='button';hide.textContent=hidden.has(item.id)?'RESTORE':'HIDE';hide.onclick=()=>{if(hidden.has(item.id))hidden.delete(item.id);else hidden.add(item.id);try{localStorage.setItem('studioHiddenClasses',JSON.stringify([...hidden]))}catch{}draw()};actionsBar.append(hide);head.after(actionsBar);
+    let sx=0,sy=0;head.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});head.addEventListener('touchend',e=>{const x=e.changedTouches[0].clientX-sx,y=e.changedTouches[0].clientY-sy;if(x< -45&&Math.abs(y)<35)actionsBar.hidden=false},{passive:true});
     const people=section.querySelector('.people');
+
     if(item.online_bookable===false){
       if(item.course_id){
         people.innerHTML='<div><strong>Course in progress · online booking closed</strong></div><div>'+occupied+' participants · '+Math.max(0,item.capacity-occupied)+' places remaining</div>';
@@ -96,7 +110,7 @@ function render(sessions,bookings,passCards,passUses,roster){
       }else{
         people.innerHTML='<div>Private · Not available for online booking</div><div>Price: '+esc(item.price_thb)+' THB</div>';if(item.status!=='cancelled'){const b=document.createElement('button');b.textContent='CANCEL RESERVATION';b.onclick=async()=>{if(!confirm('Cancel this reservation?'))return;const {error}=await client.rpc('admin_class_decision',{p_session_id:item.id,p_decision:'cancel',p_reason:'Other reason'});if(error)alert(error.message);else await loadDashboard()};people.append(b)}
       }
-      root.appendChild(section);return;
+      body.appendChild(section);return;
     }
     if(list.length){
       const emails=[...new Set(list.map(p=>p.email).filter(Boolean))];
@@ -126,8 +140,9 @@ function render(sessions,bookings,passCards,passUses,roster){
       row.querySelector('.cancel-booking').addEventListener('click',()=>cancelBooking(person,item));
       people.appendChild(row);
     });
-    root.appendChild(section);
-  });
+    body.appendChild(section);
+  });if(!body.children.length)body.textContent='No classes in this view.';}
+  prev.onclick=()=>{offset--;draw()};next.onclick=()=>{offset++;draw()};filter.onclick=()=>{bookedOnly=!bookedOnly;filter.textContent=bookedOnly?'BOOKED CLASSES':'ALL CLASSES';draw()};hiddenBtn.onclick=()=>{showHidden=!showHidden;hiddenBtn.textContent=showHidden?'HIDE HIDDEN':'SHOW HIDDEN';draw()};draw();
 }
 
 async function cancelBooking(person,item){
