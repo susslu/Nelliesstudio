@@ -50,7 +50,7 @@ if(watchFlyerLanding)gtag('event','flyer_watch_visit',{landing_path:'/watch'});
     link.href=url.toString();
     const card=link.closest('.class');
     const className=card&&card.querySelector('.name')?card.querySelector('.name').textContent.trim():'';
-    gtag('event','book_click',{class_name:className,link_url:url.toString(),link_text:link.textContent.trim()});
+    gtag('event','book_click',{class_name:className,placement:'watch',link_text:link.textContent.trim()});
   },true);
 })();
 </script>
@@ -86,6 +86,10 @@ if(watchFlyerLanding)gtag('event','flyer_watch_visit',{landing_path:'/watch'});
 (function(){
 const video=document.getElementById('promoVideo'),placeholder=document.getElementById('placeholder');
 video.muted=true;video.defaultMuted=true;
+const milestones=new Set();
+function promoEvent(name,params={}){if(typeof gtag==='function')gtag('event',name,{placement:'watch',...params})}
+video.addEventListener('playing',()=>{if(!milestones.has(0)){milestones.add(0);promoEvent('promo_video_start',{autoplay:video.autoplay?1:0})}});
+video.addEventListener('timeupdate',()=>{if(!Number.isFinite(video.duration)||video.duration<=0)return;for(const pct of [25,50,75,95]){if(video.currentTime/video.duration*100>=pct&&!milestones.has(pct)){milestones.add(pct);promoEvent('promo_video_progress',{video_percent:pct})}}});
 const startVideo=()=>video.play().catch(()=>{});
 video.addEventListener('canplay',startVideo,{once:true});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)startVideo()});
