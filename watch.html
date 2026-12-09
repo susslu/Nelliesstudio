@@ -28,7 +28,7 @@ gtag('js',new Date());
 // Attribute untagged direct Watch landings to the printed flyer campaign.
 const watchParams=new URLSearchParams(location.search);
 const watchFlyerLanding=!document.referrer&&!watchParams.has('source')&&!Array.from(watchParams.keys()).some(k=>k.startsWith('utm_'));
-const watchConfig={linker:{domains:['nelliesstudio.com','www.nelliesstudio.com','calendly.com']}};
+const watchConfig={page_location:location.origin+location.pathname,allow_google_signals:false,allow_ad_personalization_signals:false,linker:{domains:['nelliesstudio.com','www.nelliesstudio.com','calendly.com']}};
 if(watchFlyerLanding){
   Object.assign(watchConfig,{campaign_source:'qr_flyer',campaign_medium:'qr',campaign_name:'flyer_video'});
 }
@@ -41,7 +41,7 @@ if(watchFlyerLanding)gtag('event','flyer_watch_visit',{landing_path:'/watch'});
   keys.forEach(k=>{const v=incoming.get(k);if(v)campaign[k]=v;});
   if(Object.keys(campaign).length) sessionStorage.setItem('nellies_campaign',JSON.stringify(campaign));
   document.addEventListener('click',function(event){
-    const link=event.target.closest('a[href*="calendly.com"]');
+    const link=event.target.closest('a[href*="calendly.com"],a.btn.primary');
     if(!link)return;
     let saved={};
     try{saved=JSON.parse(sessionStorage.getItem('nellies_campaign')||'{}');}catch(e){}
