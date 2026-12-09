@@ -63,8 +63,9 @@ async function loadDashboard(){
     root.innerHTML=`<div class="error">${esc(sessionsResult.error?.message||bookingsResult.error?.message||passesResult.error?.message||passUsesResult.error?.message||rosterResult.error?.message||archivesResult.error?.message||contactsResult.error?.message||'Could not load bookings.')}</div>`;
     return;
   }
+  const sickResult=await client.from('course_session_sick').select('session_id,roster_id');if(sickResult.error){root.textContent=sickResult.error.message;return;}
   renderManual(sessionsResult.data,bookingsResult.data);
-  render(sessionsResult.data.filter(x=>x.starts_at>=new Date(new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Bangkok'})+'T00:00:00+07:00').toISOString()&&x.status==='scheduled'&&!/^TEST\s*[–-]/i.test(x.title)),bookingsResult.data,passesResult.data,passUsesResult.data,rosterResult.data);
+  render(sessionsResult.data.filter(x=>x.starts_at>=new Date(new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Bangkok'})+'T00:00:00+07:00').toISOString()&&x.status==='scheduled'&&!/^TEST\s*[–-]/i.test(x.title)),bookingsResult.data,passesResult.data,passUsesResult.data,rosterResult.data,sickResult.data);
   renderStatistics(sessionsResult.data,bookingsResult.data,rosterResult.data);
   renderCustomers(bookingsResult.data,passesResult.data,rosterResult.data,archivesResult.data,contactsResult.data);
 }
@@ -76,7 +77,7 @@ function passMatches(card,person){
   if(person.roster_id&&!email&&!phone)return sameName;
   return sameName&&((card.email&&String(card.email).toLowerCase()===email)||(card.phone&&whatsapp(card.phone)===phone));
 }
-function render(sessions,bookings,passCards,passUses,roster){
+function render(sessions,bookings,passCards,passUses,roster,sick){
   const root=document.getElementById('classes');
   root.innerHTML='';
   if(!sessions.length){root.innerHTML='<div class="empty">No upcoming classes.</div>';return}
@@ -106,7 +107,7 @@ function render(sessions,bookings,passCards,passUses,roster){
     if(item.online_bookable===false){
       if(item.course_id){
         people.innerHTML='<div><strong>Course in progress · online booking closed</strong></div><div>'+occupied+' participants · '+Math.max(0,item.capacity-occupied)+' places remaining</div>';
-        for(const person of coursePeople){const card=[...passCards].reverse().find(c=>passMatches(c,{...person,roster_id:person.id})&&c.status!=='cancelled');const row=document.createElement('div');row.className='person';row.innerHTML='<div><div class="dancer">'+esc(person.dancer_name)+'</div><div class="parent">Existing course participant'+(card?'<br><strong>10-class pass: '+card.remaining_clips+'/'+card.total_clips+' clips left</strong>':'')+'</div></div>';people.append(row)}
+        for(const person of coursePeople){const card=[...passCards].reverse().find(c=>passMatches(c,{...person,roster_id:person.id})&&c.status!=='cancelled');const row=document.createElement('div');row.className='person';row.innerHTML='<div><div class="dancer">'+esc(person.dancer_name)+'</div><div class="parent">Existing course participant'+(card?'<br><strong>10-class pass: '+card.remaining_clips+'/'+card.total_clips+' clips left</strong>':'')+'</div></div>';const absent=sick.some(x=>x.session_id===item.id&&x.roster_id===person.id);const btn=document.createElement('button');btn.textContent=absent?'SICK — UNDO':'SICK';if(absent)row.style.opacity='.65';btn.onclick=async()=>{btn.disabled=true;const q=client.from('course_session_sick');const {error}=await (absent?q.delete().eq('session_id',item.id).eq('roster_id',person.id):q.insert({session_id:item.id,roster_id:person.id}));if(error){alert(error.message);btn.disabled=false}else await loadDashboard()};row.append(btn);people.append(row)}
       }else{
         people.innerHTML='<div>Private · Not available for online booking</div><div>Price: '+esc(item.price_thb)+' THB</div>';if(item.status!=='cancelled'){const b=document.createElement('button');b.textContent='CANCEL RESERVATION';b.onclick=async()=>{if(!confirm('Cancel this reservation?'))return;const {error}=await client.rpc('admin_class_decision',{p_session_id:item.id,p_decision:'cancel',p_reason:'Other reason'});if(error)alert(error.message);else await loadDashboard()};people.append(b)}
       }
