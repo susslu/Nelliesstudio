@@ -64,7 +64,7 @@ async function loadDashboard(){
     return;
   }
   renderManual(sessionsResult.data,bookingsResult.data);
-  render(sessionsResult.data.filter(x=>x.starts_at>=now&&x.status==='scheduled'&&!/^TEST\s*[–-]/i.test(x.title)),bookingsResult.data,passesResult.data,passUsesResult.data,rosterResult.data);
+  render(sessionsResult.data.filter(x=>x.starts_at>=new Date(new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Bangkok'})+'T00:00:00+07:00').toISOString()&&x.status==='scheduled'&&!/^TEST\s*[–-]/i.test(x.title)),bookingsResult.data,passesResult.data,passUsesResult.data,rosterResult.data);
   renderStatistics(sessionsResult.data,bookingsResult.data,rosterResult.data);
   renderCustomers(bookingsResult.data,passesResult.data,rosterResult.data,archivesResult.data,contactsResult.data);
 }
@@ -122,6 +122,7 @@ function render(sessions,bookings,passCards,passUses,roster){
     }else{
       people.innerHTML='<div class="empty">No bookings yet</div>';
     }
+    if(!item.course_id){const walk=document.createElement('button');walk.type='button';walk.textContent='+ WALK-IN';walk.disabled=occupied>=item.capacity;walk.onclick=async()=>{const name=prompt('Dancer name (optional)','');if(name===null)return;walk.disabled=true;try{const {error}=await client.rpc('admin_add_walk_in_v1',{p_session_id:item.id,p_name:name.trim()});if(error){alert(error.message);return}await loadDashboard()}finally{walk.disabled=false}};people.append(walk);}
     const controls=document.createElement('div');
     controls.innerHTML='<button type="button">CONFIRM CLASS</button> <select aria-label="Cancellation reason"><option value="">Choose reason</option><option>Not enough participants</option><option>Instructor unavailable</option><option>Other reason</option></select> <button type="button">CANCEL CLASS</button>';
     const [yes,no]=controls.querySelectorAll('button'),reason=controls.querySelector('select');
