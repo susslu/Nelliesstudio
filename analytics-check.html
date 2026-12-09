@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nellies Studio – GA4 test</title>
+<style>body{font:16px system-ui;max-width:560px;margin:24px auto;padding:16px}button{display:block;padding:14px;margin:10px 0;width:100%}pre{white-space:pre-wrap}</style>
+<h1>GA4 test only</h1><p>No real bookings, emails or database writes. All events use a test_ prefix.</p>
+<label><input id="consent" type="checkbox"> Send anonymous test events to GA4 DebugView</label>
+<div id="actions"></div><pre id="log"></pre>
+<script>
+let enabled=false,loaded=false;
+const log=document.getElementById('log');
+document.getElementById('consent').onchange=e=>{
+ enabled=e.target.checked;
+ if(!enabled||loaded)return;
+ loaded=true;window.dataLayer=window.dataLayer||[];
+ window.gtag=function(){window.dataLayer.push(arguments)};
+ gtag('js',new Date());
+ gtag('config','G-CJW7F6CV80',{send_page_view:false,debug_mode:true,page_location:location.origin+location.pathname,page_referrer:'',allow_google_signals:false,allow_ad_personalization_signals:false});
+ const script=document.createElement('script');script.async=true;script.src='https://www.googletagmanager.com/gtag/js?id=G-CJW7F6CV80';document.head.append(script);
+};
+for(const [label,event] of [['Visit page','page_view'],['View classes','class_list_view'],['Open gallery','gallery_open'],['Play video','gallery_video_start'],['Click Book','book_click'],['Open booking','booking_started'],['Submit booking','booking_submitted'],['Simulate successful booking','booking_completed'],['Close booking','booking_abandoned']]){
+ const button=document.createElement('button');button.textContent=label;button.onclick=()=>{
+ if(!enabled){log.textContent+='Enable test analytics first.\n';return;}
+ gtag('event','test_'+event,{debug_mode:true,booking_type:'drop_in',session_count:1,page_location:location.origin+location.pathname,page_referrer:''});
+ log.textContent+='Queued: test_'+event+'\n';
+ };document.getElementById('actions').append(button);
+}
+</script></html>
