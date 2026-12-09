@@ -65,7 +65,7 @@ async function loadDashboard(){
   }
   renderManual(sessionsResult.data,bookingsResult.data);
   render(sessionsResult.data.filter(x=>x.starts_at>=now&&x.status==='scheduled'&&!/^TEST\s*[–-]/i.test(x.title)),bookingsResult.data,passesResult.data,passUsesResult.data,rosterResult.data);
-  renderStatistics(sessionsResult.data,bookingsResult.data);
+  renderStatistics(sessionsResult.data,bookingsResult.data,rosterResult.data);
   renderCustomers(bookingsResult.data,passesResult.data,rosterResult.data,archivesResult.data,contactsResult.data);
 }
 
@@ -221,7 +221,8 @@ const {error}=await client.rpc('admin_edit_payment_v1',{p_card:card,p_booking:c.
 
 function occupancyColor(n,cap){return n<4?'#df6868':n>=cap?'#65b78b':'#85a9df'}
 function occupancyLabel(n,cap){return n<4?'Below minimum':n>=cap?'Full':'Minimum reached'}
-function renderStatistics(sessions,bookings){
+function renderStatistics(sessions,bookings,roster){
+ const occupied=x=>x.course_id?roster.filter(r=>r.course_id===x.course_id&&r.status==='active').length:bookings.filter(b=>b.status==='confirmed'&&b.session_id===x.id).length;
  const panel=document.getElementById('statsPanel');if(!panel)return;
  const old=panel.querySelector('select')?.value||'week';
  panel.innerHTML='<h2>Statistics</h2><p class="sub">Thailand time · refresh for latest data</p><label>Period <select id="statsPeriod"><option value="week">This week</option><option value="lastweek">Last week</option><option value="month">This month</option><option value="lastmonth">Last month</option><option value="all">All time</option></select></label><div id="statsBody"></div>';
@@ -245,7 +246,7 @@ function renderStatistics(sessions,bookings){
  const prior=new Set(bookings.filter(b=>b.status==='confirmed'&&day(b.created_at)<lo).map(key));
  const unique=new Set(confirmed.map(key)), returning=[...unique].filter(k=>prior.has(k)).length;
  const cls=sessions.filter(x=>within(x.starts_at)&&x.status!=='cancelled'), ids=new Set(cls.map(x=>x.id));
- const seats=cls.reduce((n,x)=>n+Number(x.capacity||0),0), filled=bookings.filter(b=>b.status==='confirmed'&&ids.has(b.session_id)).length;
+ const seats=cls.reduce((n,x)=>n+Number(x.capacity||0),0), filled=cls.reduce((n,x)=>n+occupied(x),0);
  const counts=new Map();for(const b of confirmed){const k=b.booking_source||'unknown';counts.set(k,(counts.get(k)||0)+1)}
  const sources=[...counts].sort((a,b)=>b[1]-a[1]);let offset=0;
  const rings=sources.map(([k,n],i)=>{const pct=n/confirmed.length*100,part='<circle cx="100" cy="100" r="72" fill="none" stroke="'+sourceColor(k)+'" stroke-width="30" pathLength="100" stroke-dasharray="'+pct+' '+(100-pct)+'" stroke-dashoffset="'+(-offset)+'" transform="rotate(-90 100 100)"/>';offset+=pct;return part}).join('');
@@ -253,12 +254,12 @@ function renderStatistics(sessions,bookings){
  const weeks=Array.from({length:8},(_,i)=>add(monday,(i-7)*7)).map(d=>[iso(d),bookings.filter(b=>b.status==='confirmed'&&day(b.created_at)>=iso(d)&&day(b.created_at)<iso(add(d,7))).length]);
  const max=Math.max(1,...weeks.map(x=>x[1]));
  const bar=(label,n,total)=>'<div class="statline"><span>'+esc(label)+'</span><strong>'+n+'/'+total+'</strong></div><div class="statbar"><div style="width:'+Math.min(100,total?n/total*100:0)+'%"></div></div>';
- const groups=new Map();for(const x of cls){const k=x.title+' · '+(x.age_group||'');const g=groups.get(k)||[0,0];g[0]+=bookings.filter(b=>b.status==='confirmed'&&b.session_id===x.id).length;g[1]+=Number(x.capacity||0);groups.set(k,g)}
- const occupancy=cls.map(x=>{const n=bookings.filter(b=>b.status==='confirmed'&&b.session_id===x.id).length,cap=Number(x.capacity||0),color=occupancyColor(n,cap);return '<div class="statline"><span>'+esc(x.title)+' · '+esc(x.age_group||'')+'<br><small>'+esc(formatDate(x.starts_at))+' · '+esc(formatTime(x.starts_at))+'</small></span><strong style="color:'+color+'">'+n+'/'+cap+'</strong></div><div class="statbar"><div style="background:'+color+';width:'+Math.min(100,cap?n/cap*100:0)+'%"></div></div><div class="statline" style="color:'+color+'"><span>'+occupancyLabel(n,cap)+'</span><span>'+(cap?Math.round(n/cap*100):0)+'%</span></div>'}).join('');
+ const groups=new Map();for(const x of cls){const k=x.title+' · '+(x.age_group||'');const g=groups.get(k)||[0,0];g[0]+=occupied(x);g[1]+=Number(x.capacity||0);groups.set(k,g)}
+ const occupancy=cls.map(x=>{const n=occupied(x),cap=Number(x.capacity||0),color=occupancyColor(n,cap);return '<div class="statline"><span>'+esc(x.title)+' · '+esc(x.age_group||'')+'<br><small>'+esc(formatDate(x.starts_at))+' · '+esc(formatTime(x.starts_at))+'</small></span><strong style="color:'+color+'">'+n+'/'+cap+'</strong></div><div class="statbar"><div style="background:'+color+';width:'+Math.min(100,cap?n/cap*100:0)+'%"></div></div><div class="statline" style="color:'+color+'"><span>'+occupancyLabel(n,cap)+'</span><span>'+(cap?Math.round(n/cap*100):0)+'%</span></div>'}).join('');
  const coords=weeks.map(([d,n],i)=>[28+i*39,110-n/max*85,n,d]);
  const trend='<svg viewBox="0 0 320 145" width="100%" role="img" aria-label="Weekly confirmed bookings"><path d="M28 25 V110 H301" stroke="#555" fill="none"/><polyline points="'+coords.map(p=>p[0]+','+p[1]).join(' ')+'" fill="none" stroke="#85a9df" stroke-width="2.5"/>'+coords.map(([x,y,n,d])=>'<circle cx="'+x+'" cy="'+y+'" r="3" fill="#85a9df"/><text x="'+x+'" y="'+(y-8)+'" fill="white" text-anchor="middle" font-size="10">'+n+'</text><text x="'+x+'" y="129" fill="#aaa" text-anchor="middle" font-size="8">'+d.slice(5)+'</text>').join('')+'</svg>';
  const metric=(label,value)=>'<div class="statcard"><small>'+label+'</small><strong>'+value+'</strong></div>';
- panel.querySelector('#statsBody').innerHTML='<div class="statgrid">'+metric('Confirmed bookings',confirmed.length)+metric('Cancelled bookings',cancelled.length)+metric('Class occupancy',seats?Math.round(filled/seats*100)+'%':'—')+metric('Unique dancers',unique.size)+'</div><div class="statcard"><h3>Booking sources</h3><svg viewBox="0 0 200 200" style="display:block;width:min(100%,250px);margin:auto" role="img" aria-label="Confirmed bookings by source"><circle cx="100" cy="100" r="72" fill="none" stroke="#333" stroke-width="30"/>'+rings+'<text x="100" y="99" fill="white" font-size="30" text-anchor="middle">'+confirmed.length+'</text><text x="100" y="118" fill="#aaa" font-size="11" text-anchor="middle">Bookings</text></svg>'+ (legend||'<p>No confirmed bookings in this period.</p>')+'</div><div class="statcard"><h3>Booking growth · last 8 weeks</h3>'+trend+'</div><div class="statcard"><h3>Class occupancy</h3>'+(occupancy||'<p>No classes in this period.</p>')+'<p class="sub">Based on class date, not booking date.</p></div><div class="statcard"><h3>New vs returning dancers</h3>'+bar('New in recorded history',unique.size-returning,unique.size)+bar('Returning from earlier periods',returning,unique.size)+'<p class="sub">Matched by dancer name and email. Cancellations counted by original booking date. Revenue not tracked yet.</p></div>';
+ panel.querySelector('#statsBody').innerHTML='<div class="statgrid">'+metric('Confirmed bookings',confirmed.length)+metric('Cancelled bookings',cancelled.length)+metric('Class occupancy',seats?Math.round(filled/seats*100)+'%':'—')+metric('Unique dancers',unique.size)+'</div><div class="statcard"><h3>Booking sources</h3><svg viewBox="0 0 200 200" style="display:block;width:min(100%,250px);margin:auto" role="img" aria-label="Confirmed bookings by source"><circle cx="100" cy="100" r="72" fill="none" stroke="#333" stroke-width="30"/>'+rings+'<text x="100" y="99" fill="white" font-size="30" text-anchor="middle">'+confirmed.length+'</text><text x="100" y="118" fill="#aaa" font-size="11" text-anchor="middle">Bookings</text></svg>'+ (legend||'<p>No confirmed bookings in this period.</p>')+'</div><div class="statcard"><h3>Booking growth · last 8 weeks</h3>'+trend+'</div><div class="statcard"><h3>Class occupancy</h3>'+(occupancy||'<p>No classes in this period.</p>')+'<p class="sub">Based on class date, including active course participants. Booking-source statistics count recorded bookings only.</p></div><div class="statcard"><h3>New vs returning dancers</h3>'+bar('New in recorded history',unique.size-returning,unique.size)+bar('Returning from earlier periods',returning,unique.size)+'<p class="sub">Matched by dancer name and email. Cancellations counted by original booking date. Revenue not tracked yet.</p></div>';
  }
  select.addEventListener('change',draw);draw();
 }
