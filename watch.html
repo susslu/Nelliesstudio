@@ -25,10 +25,10 @@ a.btn{display:block;text-decoration:none;padding:13px 6px;border:1px solid white
 window.dataLayer=window.dataLayer||[];
 function gtag(){dataLayer.push(arguments);}
 gtag('js',new Date());
-// Attribute untagged direct Watch landings to the printed flyer campaign.
+// Only explicitly tagged flyer visits are confirmed flyer traffic.
 const watchParams=new URLSearchParams(location.search);
-const watchFlyerLanding=!document.referrer&&!watchParams.has('source')&&!Array.from(watchParams.keys()).some(k=>k.startsWith('utm_'));
-const watchConfig={linker:{domains:['nelliesstudio.com','www.nelliesstudio.com','calendly.com']}};
+const watchFlyerLanding=['flyer','flyer_video','qr_flyer'].includes(watchParams.get('source')||watchParams.get('utm_source'));
+const watchConfig={page_location:location.origin+location.pathname,allow_google_signals:false,allow_ad_personalization_signals:false,linker:{domains:['nelliesstudio.com','www.nelliesstudio.com','calendly.com']}};
 if(watchFlyerLanding){
   Object.assign(watchConfig,{campaign_source:'qr_flyer',campaign_medium:'qr',campaign_name:'flyer_video'});
 }
@@ -41,16 +41,19 @@ if(watchFlyerLanding)gtag('event','flyer_watch_visit',{landing_path:'/watch'});
   keys.forEach(k=>{const v=incoming.get(k);if(v)campaign[k]=v;});
   if(Object.keys(campaign).length) sessionStorage.setItem('nellies_campaign',JSON.stringify(campaign));
   document.addEventListener('click',function(event){
-    const link=event.target.closest('a[href*="calendly.com"]');
+    const link=event.target.closest('a[href*="calendly.com"],a.btn.primary');
     if(!link)return;
     let saved={};
     try{saved=JSON.parse(sessionStorage.getItem('nellies_campaign')||'{}');}catch(e){}
     const url=new URL(link.href);
+    const explicit=incoming.get('source')||incoming.get('utm_source');
+    if(explicit)url.searchParams.set('source',explicit==='qr_flyer'?'flyer_video':explicit);
+    else if(!document.referrer)url.searchParams.set('source','direct');
     keys.forEach(k=>{if(saved[k]&&!url.searchParams.has(k))url.searchParams.set(k,saved[k]);});
     link.href=url.toString();
     const card=link.closest('.class');
     const className=card&&card.querySelector('.name')?card.querySelector('.name').textContent.trim():'';
-    gtag('event','book_click',{class_name:className,link_url:url.toString(),link_text:link.textContent.trim()});
+    gtag('event','book_click',{class_name:className,placement:'watch',link_text:link.textContent.trim()});
   },true);
 })();
 </script>
@@ -60,9 +63,9 @@ if(watchFlyerLanding)gtag('event','flyer_watch_visit',{landing_path:'/watch'});
  if(p.get('booking_test')!=='1')return;
  let ref;try{ref=new URL(document.referrer)}catch{}
  const host=ref?.hostname||'';
- const source=p.get('source')||p.get('utm_source')||(/(^|\.)instagram\.com$/.test(host)?'instagram':/(^|\.)(facebook\.com|fb\.com)$/.test(host)?'facebook':/(^|\.)google\.[a-z.]+$/.test(host)?'google':host&&host!==location.hostname?'unknown':'flyer_video');
+ const source=p.get('source')||p.get('utm_source')||(/(^|\.)instagram\.com$/.test(host)?'instagram':/(^|\.)(facebook\.com|fb\.com)$/.test(host)?'facebook':/(^|\.)google\.[a-z.]+$/.test(host)?'google':host&&host!==location.hostname?'unknown':'direct');
  document.addEventListener('DOMContentLoaded',()=>{
- const a=document.createElement('a');a.href='/?source='+encodeURIComponent(source)+'&landing=watch';
+ const a=document.createElement('a');a.href='/?source='+encodeURIComponent(source)+'&landing=watch&analytics_test=1';
  a.textContent='TEST BOOKING – not for customers';a.style.cssText='display:block;text-align:center;padding:16px;background:white;color:#111;font-weight:bold';document.body.prepend(a);
  });
 })();
@@ -77,7 +80,7 @@ if(watchFlyerLanding)gtag('event','flyer_watch_visit',{landing_path:'/watch'});
 <div class="placeholder" id="placeholder" hidden>OUR NEXT DANCE VIDEO IS COMING SOON.<br>Discover our classes and join us on the dance floor.</div>
 </div></section>
 <nav class="actions" aria-label="Explore Nellies Studio">
-<a class="btn primary" href="/?source=flyer_video&amp;utm_source=qr_flyer&amp;utm_medium=qr&amp;landing=watch">BOOK YOUR CLASS</a>
+<a class="btn primary" href="/?landing=watch">BOOK YOUR CLASS</a>
 <a class="btn secondary" href="/dance.html">DANCE GALLERY</a>
 </nav>
 <div class="footer">ENERGY &nbsp;·&nbsp; CREATE &nbsp;·&nbsp; FREEDOM<br><br>KOH LANTA</div>
@@ -86,6 +89,10 @@ if(watchFlyerLanding)gtag('event','flyer_watch_visit',{landing_path:'/watch'});
 (function(){
 const video=document.getElementById('promoVideo'),placeholder=document.getElementById('placeholder');
 video.muted=true;video.defaultMuted=true;
+const milestones=new Set();
+function promoEvent(name,params={}){if(typeof gtag==='function')gtag('event',name,{placement:'watch',...params})}
+video.addEventListener('playing',()=>{if(!milestones.has(0)){milestones.add(0);promoEvent('promo_video_start',{autoplay:video.autoplay?1:0})}});
+video.addEventListener('timeupdate',()=>{if(!Number.isFinite(video.duration)||video.duration<=0)return;for(const pct of [25,50,75,95]){if(video.currentTime/video.duration*100>=pct&&!milestones.has(pct)){milestones.add(pct);promoEvent('promo_video_progress',{video_percent:pct})}}});
 const startVideo=()=>video.play().catch(()=>{});
 video.addEventListener('canplay',startVideo,{once:true});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)startVideo()});

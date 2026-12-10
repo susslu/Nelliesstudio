@@ -164,6 +164,21 @@ function renderClasses(){
   const bookButton=document.getElementById('bookSelected');bookButton.disabled=!selected.length;bookButton.textContent=selected.length?(isPrivate(selectedItem)?'BOOK PRIVATE LESSON':isPoi(selectedItem)?`BOOK ${selected.length===1?'WORKSHOP':selected.length+' WORKSHOPS'} · ${price(offer.total)}`:selectedPass==='single'?`BOOK ${selected.length} CLASS${selected.length===1?'':'ES'} · ${price(offer.total)}`:`BOOK ${offer.label.toUpperCase()} · ${price(offer.total)}`):'SELECT DATES';bookButton.onclick=()=>openBooking(selected,false);
 }
 
+function trackBooking(stage,kind,count){
+  try{
+    if(typeof window.gtag!=='function')return;
+    const test=location.pathname.endsWith('/booking-test.html')||params.get('analytics_test')==='1'||localStorage.getItem('nellies_test_analytics_consent')==='yes';
+    if(test&&params.get('analytics_test')!=='1'&&localStorage.getItem('nellies_test_analytics_consent')!=='yes')return;
+    const allowed=['direct','facebook','instagram','google','google_maps','flyer','flyer_video','unknown'];
+    window.gtag('event',(test?'test_':'')+stage,{
+      booking_type:kind,session_count:count,...(test?{debug_mode:true}:{}),
+      booking_source:allowed.includes(bookingSource)?bookingSource:'unknown',
+      first_source:allowed.includes(firstSource)?firstSource:'unknown',
+      page_location:location.origin+location.pathname,page_referrer:''
+    });
+  }catch{}
+}
+
 function openBooking(items,isWaitlist){
   if(!Array.isArray(items))items=[items];
   const item=items[0];
@@ -172,6 +187,11 @@ function openBooking(items,isWaitlist){
   const isCourse=Boolean(item.course_id);
   const poi=isPoi(item);
   const privateLesson=isPrivate(item);
+  const kind=isWaitlist?'waitlist':isCourse?'course':poi?'workshop':privateLesson?'private':selectedPass!=='single'?'pass':'drop_in';
+  let completed=false,pending=false;
+  const onClose=()=>{if(!completed&&!pending)trackBooking('booking_abandoned',kind,items.length)};
+  dialog.addEventListener('close',onClose,{once:true});
+  trackBooking('booking_started',kind,items.length);
   const minimumParticipants=privateLesson?1:poi?3:4;
   const isAdult=privateLesson||!isCourse&&(String(item.title||'')+' '+String(item.age_group||'')).toLowerCase().includes('adult');
   const courseSessions=isCourse?sessions.filter(s=>s.course_id===item.course_id).sort((a,b)=>a.course_week-b.course_week):[];
@@ -203,6 +223,8 @@ function openBooking(items,isWaitlist){
     event.preventDefault();
     const button=event.currentTarget.querySelector('.confirm');
     button.disabled=true;
+    pending=true;
+    trackBooking('booking_submitted',kind,items.length);
     button.textContent='SAVING…';
     const form=new FormData(event.currentTarget);
     const dancerName=String(form.get('dancer')||'').trim();
@@ -251,19 +273,8 @@ function openBooking(items,isWaitlist){
           p_utm_source:campaignValue('utm_source'),p_utm_medium:campaignValue('utm_medium'),p_utm_campaign:campaignValue('utm_campaign')
         })));
       const result=Array.isArray(results)?results[0]:results;
-      // Test-only event names: never count these as production conversions.
-      // Do not send names, contact details, ages, tokens or URLs to analytics.
-      try {
-        if(typeof window.gtag==='function' && localStorage.getItem('nellies_test_analytics_consent')==='yes'){
-          const allowed=['direct','facebook','instagram','google','google_maps','flyer','flyer_video','unknown'];
-          window.gtag('event',isWaitlist?'test_waitlist_joined':'test_booking_completed',{
-            booking_source:allowed.includes(bookingSource)?bookingSource:'unknown',
-            first_source:allowed.includes(firstSource)?firstSource:'unknown',
-            page_location:location.origin+location.pathname,
-            page_referrer:''
-          });
-        }
-      } catch {}
+      completed=true;pending=false;
+      trackBooking(isWaitlist?'waitlist_joined':'booking_completed',kind,items.length);
       const cancelUrl=result.cancellation_token
         ?`${location.origin}${location.pathname}?cancel=${encodeURIComponent(result.cancellation_token)}`:'';
       modal.innerHTML=`<div class="modal-logo"><img src="nellies-logo.png" alt="Nellies Studio" style="display:block;width:min(100%,330px);height:auto;margin:auto"><div class="tag">FIND YOUR RHYTHM</div></div>
@@ -277,6 +288,8 @@ function openBooking(items,isWaitlist){
       <button class="confirm" type="button">DONE</button></div>`;
       modal.querySelector('.confirm').addEventListener('click',()=>{dialog.close();loadSessions()});
     }catch(error){
+      pending=false;
+      trackBooking('booking_failed',kind,items.length);
       alert(error.message.includes('full')?'The class just became full. Please reload and join the waitlist.':error.message);
       button.disabled=false;
       button.textContent=isWaitlist?'JOIN WAITLIST':isCourse?'CONFIRM COURSE':poi?'CONFIRM 2-DAY WORKSHOP':'CONFIRM BOOKING';
