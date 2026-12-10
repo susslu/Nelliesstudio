@@ -167,11 +167,11 @@ function renderClasses(){
 function trackBooking(stage,kind,count){
   try{
     if(typeof window.gtag!=='function')return;
-    const test=location.pathname.endsWith('/booking-test.html');
-    if(test&&localStorage.getItem('nellies_test_analytics_consent')!=='yes')return;
+    const test=location.pathname.endsWith('/booking-test.html')||params.get('analytics_test')==='1'||localStorage.getItem('nellies_test_analytics_consent')==='yes';
+    if(test&&params.get('analytics_test')!=='1'&&localStorage.getItem('nellies_test_analytics_consent')!=='yes')return;
     const allowed=['direct','facebook','instagram','google','google_maps','flyer','flyer_video','unknown'];
     window.gtag('event',(test?'test_':'')+stage,{
-      booking_type:kind,session_count:count,
+      booking_type:kind,session_count:count,...(test?{debug_mode:true}:{}),
       booking_source:allowed.includes(bookingSource)?bookingSource:'unknown',
       first_source:allowed.includes(firstSource)?firstSource:'unknown',
       page_location:location.origin+location.pathname,page_referrer:''
