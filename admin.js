@@ -65,7 +65,7 @@ async function loadDashboard(){
   }
   const sickResult=await client.from('course_session_sick').select('session_id,roster_id');if(sickResult.error){root.textContent=sickResult.error.message;return;}
   renderManual(sessionsResult.data,bookingsResult.data);
-  render(sessionsResult.data.filter(x=>x.starts_at>=new Date(new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Bangkok'})+'T00:00:00+07:00').toISOString()&&x.status==='scheduled'&&!/^TEST\s*[–-]/i.test(x.title)),bookingsResult.data,passesResult.data,passUsesResult.data,rosterResult.data,sickResult.data);
+  render(sessionsResult.data.filter(x=>x.status==='scheduled'&&!/^TEST\s*[–-]/i.test(x.title)),bookingsResult.data,passesResult.data,passUsesResult.data,rosterResult.data,sickResult.data);
   renderStatistics(sessionsResult.data,bookingsResult.data,rosterResult.data);
   renderCustomers(bookingsResult.data,passesResult.data,rosterResult.data,archivesResult.data,contactsResult.data);
 }
@@ -82,13 +82,13 @@ function render(sessions,bookings,passCards,passUses,roster,sick){
   root.innerHTML='';
   if(!sessions.length){root.innerHTML='<div class="empty">No upcoming classes.</div>';return}
   const day=v=>new Date(+new Date(v)+25200000).toISOString().slice(0,10);
-  const first=new Date(day(sessions[0].starts_at)+'T00:00:00Z'), monday=+first-((first.getUTCDay()+6)%7)*86400000;
+  const today=new Date(new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Bangkok'})+'T00:00:00Z'), monday=+today-((today.getUTCDay()+6)%7)*86400000;
   let offset=0,bookedOnly=false,showHidden=false;
   let hidden=new Set();try{hidden=new Set(JSON.parse(localStorage.getItem('studioHiddenClasses')||'[]'))}catch{}
   const nav=document.createElement('div');nav.style.cssText='display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0';
   nav.innerHTML='<button>‹</button><strong></strong><button>›</button><button>ALL CLASSES</button><button>SHOW HIDDEN</button>';root.append(nav);
   const body=document.createElement('div');root.append(body);const [prev,next,filter,hiddenBtn]=nav.querySelectorAll('button');
-  function draw(){body.innerHTML='';const lo=new Date(monday+offset*604800000),hi=new Date(+lo+604800000);nav.querySelector('strong').textContent=lo.toISOString().slice(0,10)+' – '+new Date(+hi-86400000).toISOString().slice(0,10);prev.disabled=offset===0;let lastDay='';
+  function draw(){body.innerHTML='';const lo=new Date(monday+offset*604800000),hi=new Date(+lo+604800000);nav.querySelector('strong').textContent=lo.toISOString().slice(0,10)+' – '+new Date(+hi-86400000).toISOString().slice(0,10);prev.disabled=false;let lastDay='';
   sessions.filter(x=>day(x.starts_at)>=lo.toISOString().slice(0,10)&&day(x.starts_at)<hi.toISOString().slice(0,10)).forEach((item,index)=>{
     const list=bookings.filter(b=>b.session_id===item.id&&b.status==='confirmed');
     const coursePeople=item.course_id?roster.filter(r=>r.course_id===item.course_id&&r.status==='active'):[];
