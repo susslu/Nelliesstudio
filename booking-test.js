@@ -12,6 +12,7 @@ let selectedSessionIds=new Set();
 let calendarMonth='';
 let classChosen=false;
 let selectedPass='single';
+const trackedClassOptions=new Set();
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
 const bangkokParts=value=>new Intl.DateTimeFormat('en-GB',{
@@ -34,6 +35,15 @@ const classTime=(start,end)=>{
   return `${a.hour}:${a.minute}–${b.hour}:${b.minute}`;
 };
 const price=value=>value===0?'Free':`${Number(value).toLocaleString('en-US')} THB`;
+const analyticsClassId=(name,age='')=>`${name||'class'}-${age}`
+  .toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+  .replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,100);
+const classAnalytics=item=>({
+  class_name:item?.title||'Unknown class',
+  age_group:item?.age_group||'',
+  content_id:analyticsClassId(item?.title,item?.age_group),
+  content_type:'class'
+});
 function pricingFor(item,count){
   const adult=String(item.age_group||'').toLowerCase().includes('adult')||String(item.title||'').toLowerCase().includes('adult');
   const single=Number(item.price_thb),five=adult?1800:1600,ten=adult?3500:2900;
@@ -128,7 +138,7 @@ function renderClasses(){
   }
   if(!choices.some(([key])=>key===selectedClassKey)){selectedClassKey='';classChosen=false}
   const visibleChoices=classChosen?choices.filter(([key])=>key===selectedClassKey):choices;
-  visibleChoices.forEach(([key,item])=>{const b=document.createElement('button');b.className='class-choice';b.type='button';b.setAttribute('aria-selected',String(classChosen&&key===selectedClassKey));b.innerHTML=`${esc(item.title)}${item.age_group?` · ${esc(item.age_group)}`:''}<small>${esc(classTime(item.starts_at,item.ends_at))} · ${esc(price(item.price_thb))}</small>`;b.addEventListener('click',()=>{trackBooking('class_selected','browse',0,{class_name:item.title,age_group:item.age_group||'',selected_day:selectedDayKey});selectedClassKey=key;classChosen=true;selectedPass='single';selectedSessionIds.clear();calendarMonth='';renderClasses()});classPicker.appendChild(b)});
+  visibleChoices.forEach(([key,item])=>{const impressionKey=`${selectedDayKey}|${key}`;if(!trackedClassOptions.has(impressionKey)){trackedClassOptions.add(impressionKey);trackBooking('class_option_shown','browse',0,{...classAnalytics(item),selected_day:selectedDayKey})}const b=document.createElement('button');b.className='class-choice';b.type='button';b.setAttribute('aria-selected',String(classChosen&&key===selectedClassKey));b.innerHTML=`${esc(item.title)}${item.age_group?` · ${esc(item.age_group)}`:''}<small>${esc(classTime(item.starts_at,item.ends_at))} · ${esc(price(item.price_thb))}</small>`;b.addEventListener('click',()=>{trackBooking('class_selected','browse',0,{...classAnalytics(item),selected_day:selectedDayKey});selectedClassKey=key;classChosen=true;selectedPass='single';selectedSessionIds.clear();calendarMonth='';renderClasses()});classPicker.appendChild(b)});
   if(classChosen){const change=document.createElement('button');change.className='change-class';change.type='button';change.textContent='CHANGE CLASS';change.addEventListener('click',()=>{classChosen=false;selectedClassKey='';selectedPass='single';selectedSessionIds.clear();calendarMonth='';renderClasses()});classPicker.appendChild(change)}
   document.getElementById('bookingDetails').hidden=!classChosen;
   if(!classChosen)return;
@@ -170,8 +180,11 @@ function trackBooking(stage,kind,count,details={}){
     const test=location.pathname.endsWith('/booking-test.html')||params.get('analytics_test')==='1'||localStorage.getItem('nellies_test_analytics_consent')==='yes';
     if(test&&params.get('analytics_test')!=='1'&&localStorage.getItem('nellies_test_analytics_consent')!=='yes')return;
     const allowed=['direct','facebook','instagram','google','google_maps','flyer','flyer_video','unknown'];
+    const reportableDetails=details.class_name&&!details.content_id
+      ?{...details,content_id:analyticsClassId(details.class_name,details.age_group),content_type:'class'}
+      :details;
     window.gtag('event',(test?'test_':'')+stage,{
-      ...details,booking_type:kind,session_count:count,...(test?{debug_mode:true}:{}),
+      ...reportableDetails,booking_type:kind,session_count:count,...(test?{debug_mode:true}:{}),
       booking_source:allowed.includes(bookingSource)?bookingSource:'unknown',
       first_source:allowed.includes(firstSource)?firstSource:'unknown',
       page_location:location.origin+location.pathname,page_referrer:''
@@ -188,10 +201,11 @@ function openBooking(items,isWaitlist){
   const poi=isPoi(item);
   const privateLesson=isPrivate(item);
   const kind=isWaitlist?'waitlist':isCourse?'course':poi?'workshop':privateLesson?'private':selectedPass!=='single'?'pass':'drop_in';
+  const analyticsDetails={...classAnalytics(item),price_option:selectedPass};
   let completed=false,pending=false;
-  const onClose=()=>{if(!completed&&!pending)trackBooking('booking_abandoned',kind,items.length)};
+  const onClose=()=>{if(!completed&&!pending)trackBooking('booking_abandoned',kind,items.length,analyticsDetails)};
   dialog.addEventListener('close',onClose,{once:true});
-  trackBooking('booking_started',kind,items.length);
+  trackBooking('booking_started',kind,items.length,analyticsDetails);
   const minimumParticipants=privateLesson?1:poi?3:4;
   const isAdult=privateLesson||!isCourse&&(String(item.title||'')+' '+String(item.age_group||'')).toLowerCase().includes('adult');
   const courseSessions=isCourse?sessions.filter(s=>s.course_id===item.course_id).sort((a,b)=>a.course_week-b.course_week):[];
@@ -224,7 +238,7 @@ function openBooking(items,isWaitlist){
     const button=event.currentTarget.querySelector('.confirm');
     button.disabled=true;
     pending=true;
-    trackBooking('booking_submitted',kind,items.length);
+    trackBooking('booking_submitted',kind,items.length,analyticsDetails);
     button.textContent='SAVING…';
     const form=new FormData(event.currentTarget);
     const dancerName=String(form.get('dancer')||'').trim();
@@ -274,7 +288,7 @@ function openBooking(items,isWaitlist){
         })));
       const result=Array.isArray(results)?results[0]:results;
       completed=true;pending=false;
-      trackBooking(isWaitlist?'waitlist_joined':'booking_completed',kind,items.length);
+      trackBooking(isWaitlist?'waitlist_joined':'booking_completed',kind,items.length,analyticsDetails);
       const cancelUrl=result.cancellation_token
         ?`${location.origin}${location.pathname}?cancel=${encodeURIComponent(result.cancellation_token)}`:'';
       modal.innerHTML=`<div class="modal-logo"><img src="nellies-logo.png" alt="Nellies Studio" style="display:block;width:min(100%,330px);height:auto;margin:auto"><div class="tag">FIND YOUR RHYTHM</div></div>
@@ -289,7 +303,7 @@ function openBooking(items,isWaitlist){
       modal.querySelector('.confirm').addEventListener('click',()=>{dialog.close();loadSessions()});
     }catch(error){
       pending=false;
-      trackBooking('booking_failed',kind,items.length);
+      trackBooking('booking_failed',kind,items.length,analyticsDetails);
       alert(error.message.includes('full')?'The class just became full. Please reload and join the waitlist.':error.message);
       button.disabled=false;
       button.textContent=isWaitlist?'JOIN WAITLIST':isCourse?'CONFIRM COURSE':poi?'CONFIRM 2-DAY WORKSHOP':'CONFIRM BOOKING';
