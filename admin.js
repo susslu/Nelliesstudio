@@ -9,6 +9,7 @@ const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;
 const formatDate=value=>new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Bangkok',weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date(value));
 const formatTime=value=>new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Bangkok',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(value));
 const whatsapp=phone=>String(phone||'').replace(/\D/g,'');
+let adminSelectedDay=null;
 
 document.getElementById('sendLink').addEventListener('click',async event=>{
   event.currentTarget.disabled=true;
@@ -83,24 +84,23 @@ function render(sessions,bookings,passCards,passUses,coursePassUses,roster,sick)
   root.innerHTML='';
   if(!sessions.length){root.innerHTML='<div class="empty">No upcoming classes.</div>';return}
   const day=v=>new Date(+new Date(v)+25200000).toISOString().slice(0,10);
-  const today=new Date(new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Bangkok'})+'T00:00:00Z'), monday=+today-((today.getUTCDay()+6)%7)*86400000;
-  let offset=0,bookedOnly=false,showHidden=false;
+  const todayDay=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Bangkok'});
+  let selectedDay=adminSelectedDay||todayDay,bookedOnly=false,showHidden=false;
+  const moveDay=n=>{const d=new Date(selectedDay+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);selectedDay=d.toISOString().slice(0,10);adminSelectedDay=selectedDay;draw()};
   let hidden=new Set();try{hidden=new Set(JSON.parse(localStorage.getItem('studioHiddenClasses')||'[]'))}catch{}
   const nav=document.createElement('div');nav.style.cssText='display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0';
-  nav.innerHTML='<button>‹</button><strong></strong><button>›</button><button>ALL CLASSES</button><button>SHOW HIDDEN</button>';root.append(nav);
-  const body=document.createElement('div');root.append(body);const [prev,next,filter,hiddenBtn]=nav.querySelectorAll('button');
-  function draw(){body.innerHTML='';const lo=new Date(monday+offset*604800000),hi=new Date(+lo+604800000);nav.querySelector('strong').textContent=lo.toISOString().slice(0,10)+' – '+new Date(+hi-86400000).toISOString().slice(0,10);prev.disabled=false;let lastDay='';
-  sessions.filter(x=>day(x.starts_at)>=lo.toISOString().slice(0,10)&&day(x.starts_at)<hi.toISOString().slice(0,10)).forEach((item,index)=>{
+  nav.innerHTML='<button aria-label="Previous day">‹</button><strong style="min-width:180px;text-align:center"></strong><button aria-label="Next day">›</button><button>TODAY</button><button>ALL CLASSES</button><button>SHOW HIDDEN</button>';root.append(nav);
+  const body=document.createElement('div');root.append(body);const [prev,next,todayBtn,filter,hiddenBtn]=nav.querySelectorAll('button');
+  function draw(){body.innerHTML='';nav.querySelector('strong').textContent=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Bangkok',weekday:'short',day:'numeric',month:'short',year:'numeric'}).format(new Date(selectedDay+'T12:00:00+07:00'));todayBtn.disabled=selectedDay===todayDay;
+  sessions.filter(x=>day(x.starts_at)===selectedDay).forEach((item,index)=>{
     const list=bookings.filter(b=>b.session_id===item.id&&b.status==='confirmed');
     const coursePeople=item.course_id?roster.filter(r=>r.course_id===item.course_id&&r.status==='active'):[];
     const occupied=item.course_id?coursePeople.length:list.length;
     if((bookedOnly&&!occupied)||(!showHidden&&hidden.has(item.id)))return;
-    if(lastDay!==day(item.starts_at)){lastDay=day(item.starts_at);const h=document.createElement('h3');h.textContent=formatDate(item.starts_at);body.append(h)}
     const section=document.createElement('section');
     section.className='class';section.style.borderLeft='5px solid '+activityColor(item);
     section.innerHTML=`<button class="class-head"><span><span class="time">${esc(formatTime(item.starts_at))}–${esc(formatTime(item.ends_at))}</span><span class="name">${esc(item.title)}${item.age_group?` · ${esc(item.age_group)}`:''}</span></span><span class="count" style="color:${item.status==="cancelled"?"#df6868":occupied===0?"#999":occupied>=Math.min(4,item.capacity)?"#65b78b":"#e7b55e"}">${item.status==="cancelled"?"Cancelled":`${occupied}/${item.capacity}`}</span></button><div class="people"></div>`;
-    section.querySelector('.class-head').addEventListener('click',()=>section.classList.toggle('open'));
-    const head=section.querySelector('.class-head');head.style.padding='9px 12px';section.style.marginBottom='6px';
+    const head=section.querySelector('.class-head');head.addEventListener('click',()=>{const open=!section.classList.contains('open');body.querySelectorAll('.class.open').forEach(x=>x.classList.remove('open'));section.classList.toggle('open',open)});head.style.padding='9px 12px';section.style.marginBottom='6px';
     const actionsBar=document.createElement('div');actionsBar.hidden=!hidden.has(item.id);actionsBar.style.padding='4px 10px';const hide=document.createElement('button');hide.type='button';hide.textContent=hidden.has(item.id)?'RESTORE':'HIDE';hide.onclick=()=>{if(hidden.has(item.id))hidden.delete(item.id);else hidden.add(item.id);try{localStorage.setItem('studioHiddenClasses',JSON.stringify([...hidden]))}catch{}draw()};actionsBar.append(hide);head.after(actionsBar);
     let sx=0,sy=0;head.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});head.addEventListener('touchend',e=>{const x=e.changedTouches[0].clientX-sx,y=e.changedTouches[0].clientY-sy;if(x< -45&&Math.abs(y)<35)actionsBar.hidden=false},{passive:true});
     const people=section.querySelector('.people');
@@ -162,8 +162,8 @@ function render(sessions,bookings,passCards,passUses,coursePassUses,roster,sick)
       people.appendChild(row);
     });
     body.appendChild(section);
-  });if(!body.children.length)body.textContent='No classes in this view.';}
-  prev.onclick=()=>{offset--;draw()};next.onclick=()=>{offset++;draw()};filter.onclick=()=>{bookedOnly=!bookedOnly;filter.textContent=bookedOnly?'BOOKED CLASSES':'ALL CLASSES';draw()};hiddenBtn.onclick=()=>{showHidden=!showHidden;hiddenBtn.textContent=showHidden?'HIDE HIDDEN':'SHOW HIDDEN';draw()};draw();
+  });if(!body.children.length)body.innerHTML='<div class="empty">No classes on this day.</div>';}
+  prev.onclick=()=>moveDay(-1);next.onclick=()=>moveDay(1);todayBtn.onclick=()=>{selectedDay=todayDay;adminSelectedDay=selectedDay;draw()};filter.onclick=()=>{bookedOnly=!bookedOnly;filter.textContent=bookedOnly?'BOOKED CLASSES':'ALL CLASSES';draw()};hiddenBtn.onclick=()=>{showHidden=!showHidden;hiddenBtn.textContent=showHidden?'HIDE HIDDEN':'SHOW HIDDEN';draw()};draw();
 }
 
 async function cancelBooking(person,item){
