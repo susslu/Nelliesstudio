@@ -50,22 +50,23 @@ async function loadDashboard(){
   const root=document.getElementById('classes');
   root.innerHTML='<div class="loading">Loading bookings…</div>';
   const now=new Date().toISOString();
-  const [sessionsResult,bookingsResult,passesResult,passUsesResult,rosterResult,archivesResult,contactsResult]=await Promise.all([
+  const [sessionsResult,bookingsResult,passesResult,passUsesResult,coursePassUsesResult,rosterResult,archivesResult,contactsResult]=await Promise.all([
     client.from('class_sessions').select('id,title,age_group,starts_at,ends_at,capacity,status,confirmed_to_run_at,online_bookable,activity_type,price_thb,course_id,course_week').order('starts_at'),
     client.from('bookings').select('id,session_id,dancer_name,dancer_age,guardian_name,email,phone,status,marketing_consent,booking_source,first_source,cancellation_token,created_at,participant_count,total_price_thb,payment_status').order('created_at'),
     client.from('studio_pass_cards').select('id,dancer_name,guardian_name,email,phone,total_clips,remaining_clips,price_per_class_thb,total_price_thb,payment_status,status,created_at').order('created_at'),
     client.from('studio_pass_uses').select('id,pass_card_id,booking_id,used_at,reversed_at').order('used_at'),
+    client.from('course_pass_uses').select('id,pass_card_id,session_id,roster_id,used_at,reversed_at').order('used_at'),
     client.from('course_roster').select('id,course_id,dancer_name,dancer_age,guardian_name,email,phone,status,created_at').order('created_at'),
     client.from('customer_archives').select('id,dancer_name,email,phone,archived_at').order('archived_at'),
     client.from('calendly_contact_archive').select('name,email,phone,first_event_at,last_event_at,last_event_name,event_count,active_invites,cancelled_invites,utm_source,utm_medium,marketing_consent').order('name')
   ]);
-  if(sessionsResult.error||bookingsResult.error||passesResult.error||passUsesResult.error||rosterResult.error||archivesResult.error||contactsResult.error){
-    root.innerHTML=`<div class="error">${esc(sessionsResult.error?.message||bookingsResult.error?.message||passesResult.error?.message||passUsesResult.error?.message||rosterResult.error?.message||archivesResult.error?.message||contactsResult.error?.message||'Could not load bookings.')}</div>`;
+  if(sessionsResult.error||bookingsResult.error||passesResult.error||passUsesResult.error||coursePassUsesResult.error||rosterResult.error||archivesResult.error||contactsResult.error){
+    root.innerHTML=`<div class="error">${esc(sessionsResult.error?.message||bookingsResult.error?.message||passesResult.error?.message||passUsesResult.error?.message||coursePassUsesResult.error?.message||rosterResult.error?.message||archivesResult.error?.message||contactsResult.error?.message||'Could not load bookings.')}</div>`;
     return;
   }
   const sickResult=await client.from('course_session_sick').select('session_id,roster_id');if(sickResult.error){root.textContent=sickResult.error.message;return;}
   renderManual(sessionsResult.data,bookingsResult.data);
-  render(sessionsResult.data.filter(x=>x.status==='scheduled'&&!/^TEST\s*[–-]/i.test(x.title)),bookingsResult.data,passesResult.data,passUsesResult.data,rosterResult.data,sickResult.data);
+  render(sessionsResult.data.filter(x=>x.status==='scheduled'&&!/^TEST\s*[–-]/i.test(x.title)),bookingsResult.data,passesResult.data,passUsesResult.data,coursePassUsesResult.data,rosterResult.data,sickResult.data);
   renderStatistics(sessionsResult.data,bookingsResult.data,rosterResult.data);
   renderCustomers(bookingsResult.data,passesResult.data,rosterResult.data,archivesResult.data,contactsResult.data);
 }
@@ -77,7 +78,7 @@ function passMatches(card,person){
   if(person.roster_id&&!email&&!phone)return sameName;
   return sameName&&((card.email&&String(card.email).toLowerCase()===email)||(card.phone&&whatsapp(card.phone)===phone));
 }
-function render(sessions,bookings,passCards,passUses,roster,sick){
+function render(sessions,bookings,passCards,passUses,coursePassUses,roster,sick){
   const root=document.getElementById('classes');
   root.innerHTML='';
   if(!sessions.length){root.innerHTML='<div class="empty">No upcoming classes.</div>';return}
@@ -107,7 +108,24 @@ function render(sessions,bookings,passCards,passUses,roster,sick){
     if(item.online_bookable===false){
       if(item.course_id){
         people.innerHTML='<div><strong>Course in progress · online booking closed</strong></div><div>'+occupied+' participants · '+Math.max(0,item.capacity-occupied)+' places remaining</div>';
-        for(const person of coursePeople){const card=[...passCards].reverse().find(c=>passMatches(c,{...person,roster_id:person.id})&&c.status!=='cancelled');const row=document.createElement('div');row.className='person';row.innerHTML='<div><div class="dancer">'+esc(person.dancer_name)+'</div><div class="parent">Existing course participant'+(card?'<br><strong>10-class pass: '+card.remaining_clips+'/'+card.total_clips+' clips left</strong>':'')+'</div></div>';const absent=sick.some(x=>x.session_id===item.id&&x.roster_id===person.id);const btn=document.createElement('button');btn.textContent=absent?'SICK — UNDO':'SICK';if(absent)row.style.opacity='.65';btn.onclick=async()=>{btn.disabled=true;const q=client.from('course_session_sick');const {error}=await (absent?q.delete().eq('session_id',item.id).eq('roster_id',person.id):q.insert({session_id:item.id,roster_id:person.id}));if(error){alert(error.message);btn.disabled=false}else await loadDashboard()};row.append(btn);people.append(row)}
+        for(const person of coursePeople){
+          const card=[...passCards].reverse().find(c=>passMatches(c,{...person,roster_id:person.id})&&c.status!=='cancelled');
+          const absent=sick.some(x=>x.session_id===item.id&&x.roster_id===person.id);
+          const use=card&&coursePassUses.find(u=>u.pass_card_id===card.id&&u.session_id===item.id&&u.roster_id===person.id&&!u.reversed_at);
+          const row=document.createElement('div');row.className='person';
+          row.innerHTML='<div><div class="dancer">'+esc(person.dancer_name)+'</div><div class="parent">Existing course participant'+(card?'<br><strong>'+card.total_clips+'-class pass: '+card.remaining_clips+'/'+card.total_clips+' clips left · '+(card.payment_status==='paid'?'Paid':'Pay at studio')+'</strong>':'')+'</div><div class="pass-actions"></div></div>';
+          if(absent)row.style.opacity='.65';
+          const actions=row.querySelector('.pass-actions');
+          if(card){
+            const payment=document.createElement('button');payment.type='button';payment.textContent=card.payment_status==='paid'?'PAID AT STUDIO':'PAY AT STUDIO · MARK PAID';
+            payment.onclick=async()=>{const next=card.payment_status==='paid'?'pay_at_studio':'paid';if(!confirm('Change payment status to '+next+'?'))return;payment.disabled=true;const {error}=await client.rpc('admin_set_pass_payment_status_v1',{p_pass_card_id:card.id,p_payment_status:next});if(error){alert(error.message);payment.disabled=false}else await loadDashboard()};actions.append(payment);
+            const clip=document.createElement('button');clip.type='button';clip.textContent=use?'RESTORE CLIP':absent?'SICK · NO CLIP':'USE 1 CLIP';clip.disabled=absent||(!use&&card.remaining_clips<=0);
+            clip.onclick=async()=>{if(!confirm(use?'Restore this clip to the pass?':'Use one clip for this class?'))return;clip.disabled=true;const {error}=await client.rpc(use?'admin_reverse_course_pass_clip_v1':'admin_use_course_pass_clip_v1',{p_pass_card_id:card.id,p_session_id:item.id,p_roster_id:person.id});if(error){alert(error.message);clip.disabled=false}else await loadDashboard()};actions.append(clip);
+          }
+          const btn=document.createElement('button');btn.type='button';btn.textContent=absent?'SICK — UNDO':'SICK';
+          btn.onclick=async()=>{if(!absent&&use){alert('Restore the used clip before marking this participant sick.');return}btn.disabled=true;const q=client.from('course_session_sick');const {error}=await (absent?q.delete().eq('session_id',item.id).eq('roster_id',person.id):q.insert({session_id:item.id,roster_id:person.id}));if(error){alert(error.message);btn.disabled=false}else await loadDashboard()};
+          row.append(btn);people.append(row)
+        }
       }else{
         people.innerHTML='<div>Private · Not available for online booking</div><div>Price: '+esc(item.price_thb)+' THB</div>';if(item.status!=='cancelled'){const b=document.createElement('button');b.textContent='CANCEL RESERVATION';b.onclick=async()=>{if(!confirm('Cancel this reservation?'))return;const {error}=await client.rpc('admin_class_decision',{p_session_id:item.id,p_decision:'cancel',p_reason:'Other reason'});if(error)alert(error.message);else await loadDashboard()};people.append(b)}
       }
