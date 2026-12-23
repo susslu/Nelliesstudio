@@ -258,7 +258,7 @@ function renderStatistics(sessions,bookings,roster){
  const select=panel.querySelector('select');select.value=old;
  let statsTab=panel.dataset.statsTab||'overview';
  const tabs=document.createElement('div');tabs.style.cssText='display:flex;gap:6px;margin:12px 0;flex-wrap:wrap';
- for(const [value,label] of [['overview','Overview'],['classes','Classes'],['rental','Rental']]){const btn=document.createElement('button');btn.type='button';btn.dataset.statsTab=value;btn.textContent=label;btn.style.cssText='flex:1;padding:10px 6px;min-width:0';btn.onclick=()=>{statsTab=value;panel.dataset.statsTab=value;draw()};tabs.append(btn)}
+ for(const [value,label] of [['overview','Overview'],['classes','Classes'],['rental','Rental']]){const btn=document.createElement('button');btn.type='button';btn.dataset.statsTab=value;btn.textContent=label;btn.style.cssText='flex:1;padding:12px 6px;min-width:0;color:#fff;border:1px solid #777;border-radius:8px;font-weight:600;font-size:14px;appearance:none;cursor:pointer';btn.onclick=()=>{statsTab=value;panel.dataset.statsTab=value;draw()};tabs.append(btn)}
  panel.querySelector('#statsBody').before(tabs);
 
  const day=v=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(v));
@@ -305,7 +305,7 @@ function renderStatistics(sessions,bookings,roster){
  const fmt=n=>Number(n.toFixed(2)).toLocaleString('en-US');
  const overview='<div class="statgrid">'+metric('Studio booked hours',fmt(bookedHours)+' h')+metric('Dance activity hours',fmt(classHours)+' h')+metric('Rental hours',fmt(rentalHours)+' h')+metric('Booked dance sessions',active.length)+metric('Studio rentals',rentals.length)+metric('Rental revenue',fmt(rentalTotal)+' THB')+'</div><p class="sub">Booked hours count occupied dance sessions and reserved rentals, without double-counting overlapping times. Studio utilisation percentage requires defined opening hours. Dance revenue is not yet included.</p>'+((select.value==='month'||select.value==='lastmonth')?'<div class="statcard"><h3>Rent coverage · rental only</h3><p>'+ (rentalTotal/10500*100).toFixed(1)+'% booked · '+(rentalPaid/10500*100).toFixed(1)+'% paid</p></div>':'');
  panel.querySelector('#statsBody').innerHTML=statsTab==='rental'?rentalHtml:statsTab==='classes'?classesHtml:overview;
- panel.querySelectorAll('[data-stats-tab]').forEach(btn=>{const on=btn.dataset.statsTab===statsTab;btn.setAttribute('aria-pressed',String(on));btn.style.background=on?'#555':'transparent';});
+ panel.querySelectorAll('[data-stats-tab]').forEach(btn=>{const on=btn.dataset.statsTab===statsTab;btn.setAttribute('aria-pressed',String(on));btn.style.background=on?'#f5f5f5':'#171717';btn.style.color=on?'#111':'#fff';btn.style.borderColor=on?'#f5f5f5':'#777';});
  }
  select.addEventListener('change',draw);draw();
 }
