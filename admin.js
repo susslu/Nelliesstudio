@@ -119,12 +119,12 @@ function render(sessions,bookings,passCards,passUses,coursePassUses,roster,sick)
           if(card){
             const payment=document.createElement('button');payment.type='button';payment.textContent=card.payment_status==='paid'?'PAID AT STUDIO':'PAY AT STUDIO · MARK PAID';
             payment.onclick=async()=>{const next=card.payment_status==='paid'?'pay_at_studio':'paid';if(!confirm('Change payment status to '+next+'?'))return;payment.disabled=true;const {error}=await client.rpc('admin_set_pass_payment_status_v1',{p_pass_card_id:card.id,p_payment_status:next});if(error){alert(error.message);payment.disabled=false}else await loadDashboard()};actions.append(payment);
-            const clip=document.createElement('button');clip.type='button';clip.textContent=use?'RESTORE CLIP':absent?'SICK · NO CLIP':'USE 1 CLIP';clip.disabled=absent||(!use&&card.remaining_clips<=0);
+            const clip=document.createElement('button');clip.type='button';clip.textContent=use?'RESTORE CLIP':absent?'ABSENT · NO CLIP':'USE 1 CLIP';clip.disabled=absent||(!use&&card.remaining_clips<=0);
             clip.onclick=async()=>{if(!confirm(use?'Restore this clip to the pass?':'Use one clip for this class?'))return;clip.disabled=true;const {error}=await client.rpc(use?'admin_reverse_course_pass_clip_v1':'admin_use_course_pass_clip_v1',{p_pass_card_id:card.id,p_session_id:item.id,p_roster_id:person.id});if(error){alert(error.message);clip.disabled=false}else await loadDashboard()};actions.append(clip);
           }
-          const btn=document.createElement('button');btn.type='button';btn.textContent=absent?'SICK — UNDO':'MARK AS SICK';
+          const btn=document.createElement('button');btn.type='button';btn.textContent=absent?'ABSENT — UNDO':'MARK ABSENT';
           btn.setAttribute('aria-pressed',String(absent));
-          btn.title=absent?'This participant is marked sick for this class. Tap to undo.':'Mark this participant sick for this class.';
+          btn.title=absent?'This participant is marked absent for this class. Tap to undo.':'Mark this participant absent for this class.';
           btn.onclick=async()=>{if(!absent&&use){alert('Restore the used clip before marking this participant sick.');return}btn.disabled=true;const q=client.from('course_session_sick');const {error}=await (absent?q.delete().eq('session_id',item.id).eq('roster_id',person.id):q.insert({session_id:item.id,roster_id:person.id}));if(error){alert(error.message);btn.disabled=false}else await loadDashboard()};
           row.append(btn);people.append(row)
         }
