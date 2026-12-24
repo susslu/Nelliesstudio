@@ -68,7 +68,7 @@ async function loadDashboard(){
   const sickResult=await client.from('course_session_sick').select('session_id,roster_id');if(sickResult.error){root.textContent=sickResult.error.message;return;}
   renderManual(sessionsResult.data,bookingsResult.data);
   render(sessionsResult.data.filter(x=>x.status==='scheduled'&&!/^TEST\s*[–-]/i.test(x.title)),bookingsResult.data,passesResult.data,passUsesResult.data,coursePassUsesResult.data,rosterResult.data,sickResult.data);
-  renderStatistics(sessionsResult.data,bookingsResult.data,rosterResult.data);
+  renderStatistics(sessionsResult.data,bookingsResult.data,rosterResult.data,passesResult.data,passUsesResult.data,coursePassUsesResult.data);
   renderCustomers(bookingsResult.data,passesResult.data,rosterResult.data,archivesResult.data,contactsResult.data);
 }
 
@@ -250,7 +250,7 @@ const {error}=await client.rpc('admin_edit_payment_v1',{p_card:card,p_booking:c.
 
 function occupancyColor(n,cap){return n<4?'#df6868':n>=cap?'#65b78b':'#85a9df'}
 function occupancyLabel(n,cap){return n<4?'Below minimum':n>=cap?'Full':'Minimum reached'}
-function renderStatistics(sessions,bookings,roster){
+function renderStatistics(sessions,bookings,roster,passCards,passUses,coursePassUses){
  const occupied=x=>x.course_id?roster.filter(r=>r.course_id===x.course_id&&r.status==='active').length:bookings.filter(b=>b.status==='confirmed'&&b.session_id===x.id).length;
  const panel=document.getElementById('statsPanel');if(!panel)return;
  const old=panel.querySelector('select')?.value||'week';
@@ -295,6 +295,24 @@ function renderStatistics(sessions,bookings,roster){
  const coords=weeks.map(([d,n],i)=>[28+i*39,110-n/max*85,n,d]);
  const trend='<svg viewBox="0 0 320 145" width="100%" role="img" aria-label="Weekly confirmed bookings"><path d="M28 25 V110 H301" stroke="#555" fill="none"/><polyline points="'+coords.map(p=>p[0]+','+p[1]).join(' ')+'" fill="none" stroke="#85a9df" stroke-width="2.5"/>'+coords.map(([x,y,n,d])=>'<circle cx="'+x+'" cy="'+y+'" r="3" fill="#85a9df"/><text x="'+x+'" y="'+(y-8)+'" fill="white" text-anchor="middle" font-size="10">'+n+'</text><text x="'+x+'" y="129" fill="#aaa" text-anchor="middle" font-size="8">'+d.slice(5)+'</text>').join('')+'</svg>';
  const metric=(label,value)=>'<div class="statcard"><small>'+label+'</small><strong>'+value+'</strong></div>';
+ const sessionMap=new Map(sessions.map(x=>[x.id,x]));
+ const free=b=>['nellie','susan'].includes(String(b.dancer_name||'').trim().toLowerCase());
+ const redeemed=new Set(passUses.filter(u=>!u.reversed_at).map(u=>u.booking_id));
+ const single=bookings.filter(b=>b.status==='confirmed'&&!free(b)&&!redeemed.has(b.id)&&!sessionMap.get(b.session_id)?.course_id&&sessionMap.get(b.session_id)?.status!=='cancelled'&&within(sessionMap.get(b.session_id)?.starts_at));
+ const amount=b=>Number(b.total_price_thb??((sessionMap.get(b.session_id)?.price_thb||0)*(b.participant_count||1)));
+ const paidSingle=single.filter(b=>b.payment_status==='paid');
+ const drop=paidSingle.filter(b=>sessionMap.get(b.session_id)?.activity_type!=='private').reduce((n,b)=>n+amount(b),0);
+ const priv=paidSingle.filter(b=>sessionMap.get(b.session_id)?.activity_type==='private').reduce((n,b)=>n+amount(b),0);
+ const due=single.filter(b=>b.payment_status!=='paid').reduce((n,b)=>n+amount(b),0);
+ const cards=passCards.filter(c=>c.status!=='cancelled'&&!free(c)&&within(c.created_at));
+ const passPaid=cards.filter(c=>c.payment_status==='paid').reduce((n,c)=>n+Number(c.total_price_thb??c.total_clips*c.price_per_class_thb),0);
+ const historicalPaidIds=new Set(['af4d7652-0431-426f-be46-a6d0293190ad','0e918276-5161-4310-93c0-d082beb59da4','218499b1-ce52-4386-abaf-ed0804d11058','a2ba4f0e-ad11-4511-a6ac-4228a055a5c9','fc86b225-f907-4013-afa5-c072faa5f048','61919f9a-f472-44d6-8280-27f2ba3362bd','c2b011a0-1a68-4de3-ad42-eacf9825a813','099f7817-870b-41a8-ac43-638cb3cd1f01']);
+ const coursePaid=roster.filter(r=>historicalPaidIds.has(r.id)&&within(r.created_at)).length*2900;
+ const clips=passUses.filter(u=>!u.reversed_at&&within(u.used_at)).length+coursePassUses.filter(u=>!u.reversed_at&&within(u.used_at)).length;
+ const taught=cls.filter(x=>x.activity_type==='regular'&&x.status==='completed').length;
+ const teacher=taught*1000;
+ const dancePaid=drop+priv+passPaid+coursePaid;
+ const finance='<div class="statcard"><h3>Dance payments</h3><div class="statgrid">'+metric('Drop-in paid',drop+' THB')+metric('Private paid',priv+' THB')+metric('Pass cards paid',passPaid+' THB')+metric('Full courses paid',coursePaid+' THB')+metric('Single payments outstanding',due+' THB')+metric('Clips used',clips)+metric('Recorded dance revenue',dancePaid+' THB')+metric('Confirmed teacher cost',teacher+' THB')+'</div><p class="sub">Historical course payments allocated to roster import date; passes by creation date; single payments by session date. Not actual payment dates. Teacher cost counts completed regular sessions only; other past sessions may be missing completion status. New full course payments require separate registration.</p></div>';
  const rentalHtml='<div class="statcard"><h3>Studio rental</h3><div class="statgrid">'+metric('Booked revenue',rentalTotal+' THB')+metric('Paid',rentalPaid+' THB')+metric('Outstanding',(rentalTotal-rentalPaid)+' THB')+metric('Rental hours',rentalHours)+metric('Rentals',rentals.length)+'</div>'+((select.value==='month'||select.value==='lastmonth')?'<p>Monthly rent covered: '+(rentalTotal/10500*100).toFixed(1)+'% booked · '+(rentalPaid/10500*100).toFixed(1)+'% paid (10,500 THB rent)</p>':'')+'</div>';
  const classesHtml='<div class="statgrid">'+metric('Confirmed bookings',confirmed.length)+metric('Cancelled bookings',cancelled.length)+metric('Class occupancy',seats?Math.round(filled/seats*100)+'%':'—')+metric('Unique dancers',unique.size)+'</div><div class="statcard"><h3>Booking sources</h3><svg viewBox="0 0 200 200" style="display:block;width:min(100%,250px);margin:auto" role="img" aria-label="Confirmed bookings by source"><circle cx="100" cy="100" r="72" fill="none" stroke="#333" stroke-width="30"/>'+rings+'<text x="100" y="99" fill="white" font-size="30" text-anchor="middle">'+confirmed.length+'</text><text x="100" y="118" fill="#aaa" font-size="11" text-anchor="middle">Bookings</text></svg>'+ (legend||'<p>No confirmed bookings in this period.</p>')+'</div><div class="statcard"><h3>Booking growth · last 8 weeks</h3>'+trend+'</div><div class="statcard"><h3>Class occupancy</h3>'+(occupancy||'<p>No classes in this period.</p>')+'<p class="sub">Based on class date, including active course participants. Booking-source statistics count recorded bookings only.</p></div><div class="statcard"><h3>New vs returning dancers</h3>'+bar('New in recorded history',unique.size-returning,unique.size)+bar('Returning from earlier periods',returning,unique.size)+'<p class="sub">Matched by dancer name and email. Cancellations counted by original booking date. Dance revenue not tracked here yet.</p></div>';
  const active=cls.filter(x=>occupied(x)>0);
@@ -303,8 +321,8 @@ function renderStatistics(sessions,bookings,roster){
  const bookedHours=merged.reduce((n,v)=>n+(v[1]-v[0])/3600000,0);
  const classHours=active.reduce((n,x)=>n+(+new Date(x.ends_at)-+new Date(x.starts_at))/3600000,0);
  const fmt=n=>Number(n.toFixed(2)).toLocaleString('en-US');
- const overview='<div class="statgrid">'+metric('Studio booked hours',fmt(bookedHours)+' h')+metric('Dance activity hours',fmt(classHours)+' h')+metric('Rental hours',fmt(rentalHours)+' h')+metric('Booked dance sessions',active.length)+metric('Studio rentals',rentals.length)+metric('Rental revenue',fmt(rentalTotal)+' THB')+'</div><p class="sub">Booked hours count occupied dance sessions and reserved rentals, without double-counting overlapping times. Studio utilisation percentage requires defined opening hours. Dance revenue is not yet included.</p>'+((select.value==='month'||select.value==='lastmonth')?'<div class="statcard"><h3>Rent coverage · rental only</h3><p>'+ (rentalTotal/10500*100).toFixed(1)+'% booked · '+(rentalPaid/10500*100).toFixed(1)+'% paid</p></div>':'');
- panel.querySelector('#statsBody').innerHTML=statsTab==='rental'?rentalHtml:statsTab==='classes'?classesHtml:overview;
+ const overview='<div class="statgrid">'+metric('Studio booked hours',fmt(bookedHours)+' h')+metric('Dance activity hours',fmt(classHours)+' h')+metric('Rental hours',fmt(rentalHours)+' h')+metric('Booked dance sessions',active.length)+metric('Studio rentals',rentals.length)+metric('Rental revenue',fmt(rentalTotal)+' THB')+'</div><p class="sub">Booked hours count occupied dance sessions and reserved rentals, without double-counting overlapping times. Studio utilisation percentage requires defined opening hours.</p>'+((select.value==='month'||select.value==='lastmonth')?'<div class="statcard"><h3>Rent coverage · rental only</h3><p>'+ (rentalTotal/10500*100).toFixed(1)+'% booked · '+(rentalPaid/10500*100).toFixed(1)+'% paid</p></div>':'');
+ panel.querySelector('#statsBody').innerHTML=statsTab==='rental'?rentalHtml:statsTab==='classes'?finance+classesHtml:'<div class="statcard"><h3>Recorded revenue</h3><div class="statgrid">'+metric('Dance paid',dancePaid+' THB')+metric('Rental paid',rentalPaid+' THB')+metric('Total recorded paid',(dancePaid+rentalPaid)+' THB')+metric('Confirmed teacher cost',teacher+' THB')+metric('After confirmed teacher cost',(dancePaid+rentalPaid-teacher)+' THB')+'</div><p class="sub">Payment dates unavailable; teacher costs incomplete until sessions are marked completed.</p></div>'+overview;
  panel.querySelectorAll('[data-stats-tab]').forEach(btn=>{const on=btn.dataset.statsTab===statsTab;btn.setAttribute('aria-pressed',String(on));btn.style.background=on?'#f5f5f5':'#171717';btn.style.color=on?'#111':'#fff';btn.style.borderColor=on?'#f5f5f5':'#777';});
  }
  select.addEventListener('change',draw);draw();
